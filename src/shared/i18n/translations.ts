@@ -1,0 +1,63 @@
+export const translations = {
+  vi: {
+    auth: {
+      title: 'Xin chào !',
+      subtitle: 'Đăng nhập để tiếp tục',
+      username: 'Tên đăng nhập',
+      usernamePlaceholder: 'Nhập tên đăng nhập',
+      password: 'Mật khẩu',
+      passwordPlaceholder: 'Nhập mật khẩu',
+      rememberMe: 'Nhớ tài khoản',
+      changePassword: 'Đổi mật khẩu',
+      login: 'Đăng nhập',
+      logging: 'Đang đăng nhập...',
+      emptyUsername: 'Vui lòng nhập tên đăng nhập',
+      emptyPassword: 'Vui lòng nhập mật khẩu',
+      loginError: 'Tên đăng nhập hoặc mật khẩu không đúng',
+      changePasswordSuccess: 'Đổi mật khẩu thành công',
+      currentPassword: 'Mật khẩu hiện tại',
+      newPassword: 'Mật khẩu mới',
+      fillAllFields: 'Vui lòng điền đầy đủ thông tin',
+      changePasswordFailed: 'Đổi mật khẩu thất bại',
+      logoutError: 'Lỗi đăng xuất',
+      cancel: 'Hủy',
+    },
+    home: {
+      title: 'Bảng điều khiển nhân viên',
+      logout: 'Đăng xuất',
+      welcome: 'Chào mừng trở lại',
+    },
+  },
+  en: {
+    auth: {
+      title: 'Hello !',
+      subtitle: 'Login to continue',
+      username: 'Username',
+      usernamePlaceholder: 'Enter username',
+      password: 'Password',
+      passwordPlaceholder: 'Enter password',
+      rememberMe: 'Remember me',
+      changePassword: 'Change password',
+      login: 'Login',
+      logging: 'Logging in...',
+      emptyUsername: 'Please enter username',
+      emptyPassword: 'Please enter password',
+      loginError: 'Invalid username or password',
+      changePasswordSuccess: 'Password changed successfully',
+      currentPassword: 'Current password',
+      newPassword: 'New password',
+      fillAllFields: 'Please fill in all fields',
+      changePasswordFailed: 'Change password failed',
+      logoutError: 'Logout error',
+      cancel: 'Cancel',
+    },
+    home: {
+      title: 'Employee Dashboard',
+      logout: 'Logout',
+      welcome: 'Welcome back',
+    },
+  },
+}
+
+export type Language = 'vi' | 'en'
+export type Translations = typeof translations
