@@ -10,12 +10,20 @@ export default defineConfig({
     },
   },
   server: {
-    host: '0.0.0.0', 
+    host: '0.0.0.0',
     proxy: {
       '/api': {
-        target: 'http://192.168.61.94:5021', // URL Backend gốc (bỏ phần /api ở đuôi đi)
+        target: 'http://192.168.61.94:3333',
         changeOrigin: true,
-        secure: false, // Bắt buộc false vì bạn không dùng HTTPS
+        secure: false,
+      },
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: undefined,
+        inlineDynamicImports: true,
       },
     },
   },

@@ -32,7 +32,7 @@ let count = 0
 
 function genId() {
   count = (count + 1) % Number.MAX_VALUE
-  return count.toString()
+  return `${count}-${Date.now()}`
 }
 
 type ActionType = typeof actionTypes
@@ -63,7 +63,8 @@ const toastTimeouts = new Map<string, ReturnType<typeof setTimeout>>()
 
 const addToRemoveQueue = (toastId: string, duration: number = TOAST_REMOVE_DELAY) => {
   if (toastTimeouts.has(toastId)) {
-    return
+    clearTimeout(toastTimeouts.get(toastId))
+    toastTimeouts.delete(toastId)
   }
 
   const timeout = setTimeout(() => {
@@ -97,10 +98,10 @@ export const reducer = (state: State, action: Action): State => {
       const { toastId } = action
 
       if (toastId) {
-        addToRemoveQueue(toastId)
+        addToRemoveQueue(toastId, 200)
       } else {
         state.toasts.forEach((toast) => {
-          addToRemoveQueue(toast.id, toast.duration || 5000)
+          addToRemoveQueue(toast.id, 200)
         })
       }
 
@@ -150,7 +151,9 @@ function toast(props: Toast) {
       type: "UPDATE_TOAST",
       toast: { ...props, id },
     })
-  const dismiss = () => dispatch({ type: "DISMISS_TOAST", toastId: id })
+  const dismiss = () => {
+    dispatch({ type: "DISMISS_TOAST", toastId: id })
+  }
 
   dispatch({
     type: "ADD_TOAST",
@@ -165,7 +168,10 @@ function toast(props: Toast) {
     },
   })
 
-
+  // Tự động dismiss sau duration
+  setTimeout(() => {
+    dismiss()
+  }, duration)
 
   return {
     id: id,

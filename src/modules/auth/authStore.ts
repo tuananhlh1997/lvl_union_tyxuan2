@@ -16,12 +16,6 @@ interface AuthState {
   updateToken: (token: string) => void;
 }
 
-/**
- * useAuthStore - Zustand store quản lý trạng thái xác thực
- * - Lưu user và isAuthenticated vào localStorage
- * - accessToken chỉ lưu trong memory để bảo mật
- * - Tự động khôi phục state khi reload trang
- */
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -29,9 +23,6 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       isAuthenticated: false,
 
-      /**
-       * Đặt thông tin xác thực sau khi đăng nhập thành công
-       */
       setAuth: (token, user) =>
         set({
           accessToken: token,
@@ -39,9 +30,6 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: true,
         }),
 
-      /**
-       * Xóa toàn bộ thông tin xác thực khi đăng xuất
-       */
       clearAuth: () =>
         set({
           accessToken: null,
@@ -49,9 +37,6 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: false,
         }),
 
-      /**
-       * Cập nhật token mới (dùng cho refresh token)
-       */
       updateToken: (token) => set({ accessToken: token }),
     }),
     {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface ChangePasswordModalProps {
@@ -51,22 +52,25 @@ export default function ChangePasswordModal({ isOpen, onClose, onSuccess, loginU
     }
   }
 
-  if (!isOpen) return null
-
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-        <h2 className="text-xl font-bold text-gray-900 mb-4">{t.auth.changePassword}</h2>
+    <Dialog open={isOpen}>
+      <DialogContent 
+        className="sm:max-w-sm p-4"
+        onEscapeKeyDown={() => onClose()}
+      >
+        <DialogHeader className="pb-2">
+          <DialogTitle className="text-lg font-bold">{t.auth.changePassword}</DialogTitle>
+        </DialogHeader>
 
         {error && (
-          <div className="mb-3 p-2 bg-red-50 border border-red-200 text-red-700 rounded text-xs">
+          <div className="p-2 border rounded text-xs bg-red-50 border-red-200 text-red-700">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <div className="space-y-2.5">
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
+            <label className="text-sm font-medium block mb-1.5 text-gray-700">
               {t.auth.username}
             </label>
             <Input
@@ -75,12 +79,12 @@ export default function ChangePasswordModal({ isOpen, onClose, onSuccess, loginU
               placeholder={t.auth.usernamePlaceholder}
               value={data.user_ID}
               onChange={(e) => setData({ ...data, user_ID: e.target.value })}
-              className="w-full"
+              className="w-full px-2.5 py-2 text-sm bg-white border-gray-300 text-gray-900"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
+            <label className="text-sm font-medium block mb-1.5 text-gray-700">
               {t.auth.currentPassword}
             </label>
             <Input
@@ -88,12 +92,12 @@ export default function ChangePasswordModal({ isOpen, onClose, onSuccess, loginU
               placeholder={t.auth.passwordPlaceholder}
               value={data.currentPassword}
               onChange={(e) => setData({ ...data, currentPassword: e.target.value })}
-              className="w-full"
+              className="w-full px-2.5 py-2 text-sm bg-white border-gray-300 text-gray-900"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">
+            <label className="text-sm font-medium block mb-1.5 text-gray-700">
               {t.auth.newPassword}
             </label>
             <Input
@@ -101,31 +105,32 @@ export default function ChangePasswordModal({ isOpen, onClose, onSuccess, loginU
               placeholder={t.auth.passwordPlaceholder}
               value={data.newPassword}
               onChange={(e) => setData({ ...data, newPassword: e.target.value })}
-              className="w-full"
+              className="w-full px-2.5 py-2 text-sm bg-white border-gray-300 text-gray-900"
             />
           </div>
+        </div>
 
-          <div className="flex gap-2 pt-2">
-            <Button
-              type="submit"
-              disabled={loading}
-              className="flex-1 bg-blue-600 hover:bg-blue-700 h-9 text-sm text-white"
-            >
-              {loading ? 'Đang xử lý...' : t.auth.changePassword}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                onClose()
-                loginUserInputRef?.current?.focus()
-              }}
-              className="flex-1 bg-gray-300 hover:bg-gray-400 h-9 text-sm text-gray-800"
-            >
-              {t.auth.cancel}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <DialogFooter className="gap-2 pt-4">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => {
+              onClose()
+              loginUserInputRef?.current?.focus()
+            }}
+          >
+            {t.auth.cancel}
+          </Button>
+          <Button 
+            size="sm" 
+            onClick={handleSubmit} 
+            disabled={loading} 
+            className="!bg-blue-600 hover:!bg-blue-700 !text-white"
+          >
+            {loading ? 'Đang xử lý...' : t.auth.changePassword}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import lottie from 'lottie-web';
 import { ProtectedRoute } from '@/app/components/ProtectedRoute';
@@ -41,7 +41,7 @@ function LoadingPageContent() {
   useEffect(() => {
     const timer = setTimeout(() => {
       navigate('/');
-    }, 3000);
+    }, 2000);
 
     return () => clearTimeout(timer);
   }, [navigate]);

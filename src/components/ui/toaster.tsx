@@ -14,9 +14,9 @@ export function Toaster() {
 
   return (
     <ToastProvider>
-      {toasts.map(function ({ id, title, description, action, variant, ...props }) {
+      {toasts.map(function ({ id, title, description, action, variant, duration, ...props }) {
         return (
-          <Toast key={id} variant={variant} {...props}>
+          <Toast key={id} variant={variant} duration={duration} {...props}>
             <div className="flex items-start gap-3 flex-1">
               {variant === 'success' && <CheckCircle2 className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />}
               {variant === 'destructive' && <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />}
