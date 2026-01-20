@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { type Position } from './api'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdatePosition } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface EditPositionDialogProps {
@@ -14,6 +15,7 @@ interface EditPositionDialogProps {
 }
 
 export default function EditPositionDialog({ open, data, onOpenChange, onSuccess }: EditPositionDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const updatePositionMutation = useUpdatePosition()
   const user = useAuthStore((s) => s.user)
@@ -36,7 +38,7 @@ export default function EditPositionDialog({ open, data, onOpenChange, onSuccess
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.position_Name.trim()) errors.position_Name = 'Tên chức vụ không được bỏ trống'
+    if (!formData.position_Name.trim()) errors.position_Name = t.position.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -54,16 +56,16 @@ export default function EditPositionDialog({ open, data, onOpenChange, onSuccess
         },
       })
       toast({
-        title: 'Thành công',
-        description: 'Cập nhật chức vụ thành công',
+        title: t.position.success,
+        description: t.position.updateSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Cập nhật chức vụ thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.position.updateFailed
       toast({
-        title: 'Lỗi',
+        title: t.position.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -73,13 +75,14 @@ export default function EditPositionDialog({ open, data, onOpenChange, onSuccess
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
+        <DialogDescription className="sr-only">Edit position dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Sửa Chức Vụ</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.position.edit} {t.position.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Chức Vụ</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.code}</label>
             <input
               type="text"
               value={formData.position_ID}
@@ -88,11 +91,11 @@ export default function EditPositionDialog({ open, data, onOpenChange, onSuccess
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Chức Vụ <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.name}<span className="text-red-500">*</span></label>
             <input
               ref={positionNameInputRef}
               type="text"
-              placeholder="Tên chức vụ"
+              placeholder={t.position.name}
               value={formData.position_Name}
               onChange={(e) => {
                 setFormData({ ...formData, position_Name: e.target.value })
@@ -107,10 +110,10 @@ export default function EditPositionDialog({ open, data, onOpenChange, onSuccess
             {fieldErrors.position_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.position_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ghi Chú</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.remark}</label>
             <input
               type="text"
-              placeholder="Ghi chú"
+              placeholder={t.position.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
               className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
@@ -122,10 +125,10 @@ export default function EditPositionDialog({ open, data, onOpenChange, onSuccess
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.position.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={updatePositionMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updatePositionMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updatePositionMutation.isPending ? t.position.updating : t.position.update}
           </Button>
         </DialogFooter>
       </DialogContent>

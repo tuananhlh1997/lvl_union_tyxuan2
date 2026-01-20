@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import { type RatingMoney } from './api'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateRatingMoney } from './hooks'
 import { useRatings } from '@/modules/category/rating/hooks'
 import { usePositions } from '@/modules/category/position/hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 import { Combobox } from '@/components/ui/combobox'
 
@@ -17,6 +18,7 @@ interface EditRatingMoneyDialogProps {
 }
 
 export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSuccess }: EditRatingMoneyDialogProps) {
+  const { t, language } = useLanguage()
   const { toast } = useToast()
   const updateRatingMoneyMutation = useUpdateRatingMoney()
   const { data: ratings = [] } = useRatings()
@@ -41,8 +43,8 @@ export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSucc
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.rating_Money) errors.rating_Money = 'Tiền bình bầu không được bỏ trống'
-    if (!formData.application_Date) errors.application_Date = 'Ngày áp dụng không được bỏ trống'
+    if (!formData.rating_Money) errors.rating_Money = t.ratingMoney.nameRequired
+    if (!formData.application_Date) errors.application_Date = t.ratingMoney.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -59,16 +61,16 @@ export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSucc
         }
       })
       toast({
-        title: 'Thành công',
-        description: 'Cập nhật bình bầu chức vụ thành công',
+        title: t.ratingMoney.success,
+        description: t.ratingMoney.updateSuccess,
         variant: 'success',
       })
       onSuccess()
       onOpenChange(false)
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Cập nhật bình bầu chức vụ thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.ratingMoney.updateFailed
       toast({
-        title: 'Lỗi',
+        title: t.ratingMoney.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -81,13 +83,14 @@ export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSucc
   return (
     <Dialog open={open}>
       <DialogContent className="sm:max-w-md p-3" onEscapeKeyDown={() => onOpenChange(false)}>
+        <DialogDescription className="sr-only">Edit rating money dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Sửa Bình Bầu Chức Vụ</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.ratingMoney.edit} {t.ratingMoney.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Loại Bình Bầu</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.rating.title}</label>
             <input
               type="text"
               value={formData.rating_ID}
@@ -96,7 +99,7 @@ export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSucc
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Chức Vụ</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.title}</label>
             <input
               type="text"
               value={formData.position_ID}
@@ -105,10 +108,10 @@ export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSucc
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tiền Bình Bầu <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.ratingMoney.name} <span className="text-red-500">*</span></label>
             <input
               type="number"
-              placeholder="Tiền bình bầu"
+              placeholder={t.ratingMoney.name}
               value={formData.rating_Money}
               onChange={(e) => {
                 setFormData({ ...formData, rating_Money: e.target.value })
@@ -123,7 +126,7 @@ export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSucc
             {fieldErrors.rating_Money && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.rating_Money}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ngày Áp Dụng <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.ratingMoney.name} <span className="text-red-500">*</span></label>
             <input
               type="date"
               value={formData.application_Date}
@@ -142,10 +145,10 @@ export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSucc
         </div>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-8 !text-xs">
-            Hủy
+            {t.ratingMoney.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={updateRatingMoneyMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updateRatingMoneyMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updateRatingMoneyMutation.isPending ? t.ratingMoney.updating : t.ratingMoney.update}
           </Button>
         </DialogFooter>
       </DialogContent>

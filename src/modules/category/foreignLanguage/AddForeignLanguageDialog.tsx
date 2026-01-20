@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateForeignLanguage } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface AddForeignLanguageDialogProps {
@@ -12,6 +13,7 @@ interface AddForeignLanguageDialogProps {
 }
 
 export default function AddForeignLanguageDialog({ open, onOpenChange, onSuccess }: AddForeignLanguageDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const createForeignLanguageMutation = useCreateForeignLanguage()
   const user = useAuthStore((s) => s.user)
@@ -30,8 +32,8 @@ export default function AddForeignLanguageDialog({ open, onOpenChange, onSuccess
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.foreign_Language_ID.trim()) errors.foreign_Language_ID = 'Mã ngoại ngữ không được bỏ trống'
-    if (!formData.foreign_Language_Name.trim()) errors.foreign_Language_Name = 'Tên ngoại ngữ không được bỏ trống'
+    if (!formData.foreign_Language_ID.trim()) errors.foreign_Language_ID = t.foreignLanguage.codeRequired
+    if (!formData.foreign_Language_Name.trim()) errors.foreign_Language_Name = t.foreignLanguage.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -46,16 +48,16 @@ export default function AddForeignLanguageDialog({ open, onOpenChange, onSuccess
         user_serial_Key: user?.user_ID || '',
       })
       toast({
-        title: 'Thành công',
-        description: 'Thêm ngoại ngữ thành công',
+        title: t.foreignLanguage.success,
+        description: t.foreignLanguage.addSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
-    } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm ngoại ngữ thất bại'
+    } catch (err: any) {
+      const errorMsg = (err?.response?.data?.messageVi || err?.response?.data?.message || t.foreignLanguage.addFailed)
       toast({
-        title: 'Lỗi',
+        title: t.foreignLanguage.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -63,19 +65,20 @@ export default function AddForeignLanguageDialog({ open, onOpenChange, onSuccess
   }
 
   return (
-    <Dialog open={open}>
-      <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Thêm Ngoại Ngữ</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.foreignLanguage.add} {t.foreignLanguage.title}</DialogTitle>
+          <DialogDescription className="sr-only">Add new foreign language</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Ngoại Ngữ <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.foreignLanguage.code} <span className="text-red-500">*</span></label>
             <input
               ref={foreignLanguageIdInputRef}
               type="text"
-              placeholder="Mã ngoại ngữ"
+              placeholder={t.foreignLanguage.code}
               value={formData.foreign_Language_ID}
               onChange={(e) => {
                 setFormData({ ...formData, foreign_Language_ID: e.target.value })
@@ -90,10 +93,10 @@ export default function AddForeignLanguageDialog({ open, onOpenChange, onSuccess
             {fieldErrors.foreign_Language_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.foreign_Language_ID}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Ngoại Ngữ <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.foreignLanguage.name} <span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Tên ngoại ngữ"
+              placeholder={t.foreignLanguage.name}
               value={formData.foreign_Language_Name}
               onChange={(e) => {
                 setFormData({ ...formData, foreign_Language_Name: e.target.value })
@@ -108,10 +111,10 @@ export default function AddForeignLanguageDialog({ open, onOpenChange, onSuccess
             {fieldErrors.foreign_Language_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.foreign_Language_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ghi Chú</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.foreignLanguage.remark}</label>
             <input
               type="text"
-              placeholder="Ghi chú"
+              placeholder={t.foreignLanguage.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
               className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
@@ -123,10 +126,10 @@ export default function AddForeignLanguageDialog({ open, onOpenChange, onSuccess
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.foreignLanguage.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createForeignLanguageMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createForeignLanguageMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createForeignLanguageMutation.isPending ? t.foreignLanguage.adding : t.foreignLanguage.add}
           </Button>
         </DialogFooter>
       </DialogContent>

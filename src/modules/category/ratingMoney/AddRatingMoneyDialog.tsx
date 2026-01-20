@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateRatingMoney } from './hooks'
 import { useRatings } from '@/modules/category/rating/hooks'
 import { usePositions } from '@/modules/category/position/hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 import { Combobox } from '@/components/ui/combobox'
 
@@ -15,6 +16,7 @@ interface AddRatingMoneyDialogProps {
 }
 
 export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: AddRatingMoneyDialogProps) {
+  const { t, language } = useLanguage()
   const { toast } = useToast()
   const createRatingMoneyMutation = useCreateRatingMoney()
   const { data: ratings = [] } = useRatings()
@@ -33,9 +35,9 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.rating_ID) errors.rating_ID = 'Loại bình bầu không được bỏ trống'
-    if (!formData.position_ID) errors.position_ID = 'Chức vụ không được bỏ trống'
-    if (!formData.rating_Money) errors.rating_Money = 'Tiền bình bầu không được bỏ trống'
+    if (!formData.rating_ID) errors.rating_ID = t.rating.nameRequired
+    if (!formData.position_ID) errors.position_ID = t.position.nameRequired
+    if (!formData.rating_Money) errors.rating_Money = t.ratingMoney.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -52,16 +54,16 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
         user_Serial_Key: user?.user_ID || '',
       })
       toast({
-        title: 'Thành công',
-        description: 'Thêm bình bầu chức vụ thành công',
+        title: t.ratingMoney.success,
+        description: t.ratingMoney.addSuccess,
         variant: 'success',
       })
       onSuccess()
       onOpenChange(false)
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm bình bầu chức vụ thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.ratingMoney.addFailed
       toast({
-        title: 'Lỗi',
+        title: t.ratingMoney.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -74,13 +76,14 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
   return (
     <Dialog open={open}>
       <DialogContent className="sm:max-w-md p-3" onEscapeKeyDown={() => onOpenChange(false)}>
+        <DialogDescription className="sr-only">Add rating money dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Thêm Bình Bầu Chức Vụ</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.ratingMoney.add} {t.ratingMoney.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Loại Bình Bầu <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.rating.title} <span className="text-red-500">*</span></label>
             <Combobox
               options={ratingOptions}
               value={formData.rating_ID}
@@ -88,13 +91,13 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
                 setFormData({ ...formData, rating_ID: value })
                 if (fieldErrors.rating_ID) setFieldErrors({ ...fieldErrors, rating_ID: '' })
               }}
-              placeholder="Chọn loại bình bầu"
+              placeholder={t.rating.title}
               compact
             />
             {fieldErrors.rating_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.rating_ID}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Chức Vụ <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.title} <span className="text-red-500">*</span></label>
             <Combobox
               options={positionOptions}
               value={formData.position_ID}
@@ -102,16 +105,16 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
                 setFormData({ ...formData, position_ID: value })
                 if (fieldErrors.position_ID) setFieldErrors({ ...fieldErrors, position_ID: '' })
               }}
-              placeholder="Chọn chức vụ"
+              placeholder={t.position.title}
               compact
             />
             {fieldErrors.position_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.position_ID}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tiền Bình Bầu <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.ratingMoney.name} <span className="text-red-500">*</span></label>
             <input
               type="number"
-              placeholder="Tiền bình bầu"
+              placeholder={t.ratingMoney.name}
               value={formData.rating_Money}
               onChange={(e) => {
                 setFormData({ ...formData, rating_Money: e.target.value })
@@ -128,10 +131,10 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
         </div>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-8 !text-xs">
-            Hủy
+            {t.ratingMoney.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createRatingMoneyMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createRatingMoneyMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createRatingMoneyMutation.isPending ? t.ratingMoney.adding : t.ratingMoney.add}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateComputerSkill } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface EditComputerSkillDialogProps {
@@ -14,6 +15,7 @@ interface EditComputerSkillDialogProps {
 }
 
 export default function EditComputerSkillDialog({ open, onOpenChange, onSuccess, data }: EditComputerSkillDialogProps) {
+  const { language, t } = useLanguage()
   const { toast } = useToast()
   const updateComputerSkillMutation = useUpdateComputerSkill()
   const user = useAuthStore((s) => s.user)
@@ -36,8 +38,8 @@ export default function EditComputerSkillDialog({ open, onOpenChange, onSuccess,
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.computer_Skill_ID.trim()) errors.computer_Skill_ID = 'Mã kỹ năng tin học không được bỏ trống'
-    if (!formData.computer_Skill_Name.trim()) errors.computer_Skill_Name = 'Tên kỹ năng tin học không được bỏ trống'
+    if (!formData.computer_Skill_ID.trim()) errors.computer_Skill_ID = t.computerSkill.codeRequired
+    if (!formData.computer_Skill_Name.trim()) errors.computer_Skill_Name = t.computerSkill.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -55,16 +57,16 @@ export default function EditComputerSkillDialog({ open, onOpenChange, onSuccess,
         },
       })
       toast({
-        title: 'Thành công',
-        description: 'Cập nhật kỹ năng tin học thành công',
+        title: t.computerSkill.success,
+        description: t.computerSkill.updateSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Cập nhật kỹ năng tin học thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.computerSkill.updateFailed
       toast({
-        title: 'Lỗi',
+        title: t.computerSkill.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -77,26 +79,26 @@ export default function EditComputerSkillDialog({ open, onOpenChange, onSuccess,
     <Dialog open={open}>
       <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Sửa Kỹ Năng Tin Học</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.computerSkill.edit} {t.computerSkill.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Kỹ Năng <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.computerSkill.code} <span className="text-red-500">*</span></label>
             <input
               ref={computerSkillIdInputRef}
               type="text"
-              placeholder="Mã kỹ năng tin học"
+              placeholder={t.computerSkill.code}
               value={formData.computer_Skill_ID}
               disabled
               className="w-full px-2 py-1.5 border rounded text-xs bg-gray-100 text-gray-500 cursor-not-allowed border-gray-300"
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Kỹ Năng <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.computerSkill.name} <span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Tên kỹ năng tin học"
+              placeholder={t.computerSkill.name}
               value={formData.computer_Skill_Name}
               onChange={(e) => {
                 setFormData({ ...formData, computer_Skill_Name: e.target.value })
@@ -111,10 +113,10 @@ export default function EditComputerSkillDialog({ open, onOpenChange, onSuccess,
             {fieldErrors.computer_Skill_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.computer_Skill_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ghi Chú</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.computerSkill.remark}</label>
             <input
               type="text"
-              placeholder="Ghi chú"
+              placeholder={t.computerSkill.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
               className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
@@ -126,10 +128,10 @@ export default function EditComputerSkillDialog({ open, onOpenChange, onSuccess,
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.computerSkill.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={updateComputerSkillMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updateComputerSkillMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updateComputerSkillMutation.isPending ? t.computerSkill.updating : t.computerSkill.update}
           </Button>
         </DialogFooter>
       </DialogContent>

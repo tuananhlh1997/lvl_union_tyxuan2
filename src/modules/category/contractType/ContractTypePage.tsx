@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useContractTypes, useExportContractTypesExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddContractTypeDialog from './AddContractTypeDialog'
 import EditContractTypeDialog from './EditContractTypeDialog'
@@ -16,15 +17,17 @@ const ITEMS_PER_PAGE = 50
 
 export default function ContractTypePage() {
   const { toast } = useToast()
-  const { data: contractTypes = [], isLoading, refetch } = useContractTypes()
+  const { language, t } = useLanguage()
+  const { data: contractTypes = [] as any, isLoading, refetch } = useContractTypes()
+  const contractTypeList = (Array.isArray(contractTypes) ? contractTypes : contractTypes?.data || []) as ContractType[]
   const exportMutation = useExportContractTypesExcel()
-  const { data: permissions } = useCurrentUserPermissions('DM-LHD')
+  const { data: permissions = {} as any } = useCurrentUserPermissions('DM-LHD')
   const [searchText, setSearchText] = useSessionStorage('contractType_searchText', '')
   const [filteredData, setFilteredData] = useState<ContractType[]>([])
   const [showAddModal, setShowAddModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
-  const [selectedItem, setSelectedItem] = useState<ContractType | null>(null)
+  const [selectedItem, setSelectedItem] = useState<ContractType | null>(null as any)
 
   const canExport = permissions?.can_Export ?? false
   const canAdd = permissions?.can_Add ?? false
@@ -32,15 +35,15 @@ export default function ContractTypePage() {
   const canDelete = permissions?.can_Delete ?? false
 
   useEffect(() => {
-    const filtered = contractTypes.filter(item => {
+    const filtered = contractTypeList.filter((item: ContractType) => {
       const search = searchText.toLowerCase()
       return (
-        (item.contract_Serial_Key || '').toLowerCase().includes(search) ||
-        (item.contract_Name || '').toLowerCase().includes(search)
+        item.contract_Serial_Key.toLowerCase().includes(search) ||
+        item.contract_Name.toLowerCase().includes(search)
       )
     })
     setFilteredData(filtered)
-  }, [searchText, contractTypes])
+  }, [searchText, contractTypeList])
 
   const handleRefreshData = async () => {
     await refetch()
@@ -49,8 +52,8 @@ export default function ContractTypePage() {
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.contractType.error,
+        description: t.contractType.noData,
         variant: 'destructive',
       })
       return
@@ -63,14 +66,14 @@ export default function ContractTypePage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.contractType.success,
+        description: t.contractType.exportSuccess,
         variant: 'success',
       })
     } catch (err) {
       toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
+        title: t.contractType.error,
+        description: t.contractType.exportFailed,
         variant: 'destructive',
       })
     }
@@ -83,31 +86,31 @@ export default function ContractTypePage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.contractType.actions}</span>
     </div>
   )
 
-  const columns: ColDef<ContractType>[] = useMemo(() => [
+  const columns = useMemo(() => [
     {
       headerComponent: ColumnHeaderComponent,
       width: 100,
-      pinned: 'left',
+      pinned: 'left' as const,
       cellClass: 'ag-center-aligned',
       headerClass: 'ag-center-aligned',
       cellRenderer: (params: any) => (
         <div className="flex gap-1 justify-center items-center">
-          <button onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }} disabled={!canEdit} className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed" title="Sửa">
+          <button onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }} disabled={!canEdit} className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed" title={t.contractType.edit}>
             <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
           </button>
-          <button onClick={() => handleDelete(params.data)} disabled={!canDelete} className="p-1 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed" title="Xóa">
+          <button onClick={() => handleDelete(params.data)} disabled={!canDelete} className="p-1 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed" title={t.contractType.delete}>
             <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
           </button>
         </div>
       ),
-    },
-    { field: 'contract_Serial_Key', headerName: 'Mã Loại Hợp Đồng', width: 200, pinned: 'left', filter: true },
-    { field: 'contract_Name', headerName: 'Tên Loại Hợp Đồng', width: 300, pinned: 'left', filter: true },
-  ], [canEdit, canDelete])
+    } as ColDef<ContractType>,
+    { field: 'contract_Serial_Key', headerName: t.contractType.contractTypeCode, width: 200, pinned: 'left' as const, filter: true },
+    { field: 'contract_Name', headerName: t.contractType.contractTypeName, width: 300, pinned: 'left' as const, filter: true },
+  ] as ColDef<ContractType>[], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -117,7 +120,7 @@ export default function ContractTypePage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo mã, tên loại hợp đồng..."
+              placeholder={t.contractType.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -131,7 +134,7 @@ export default function ContractTypePage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+            {t.contractType.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -140,7 +143,7 @@ Thêm
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+            {exportMutation.isPending ? t.contractType.exporting : t.contractType.export}
             </Button>
           </div>
         </div>
@@ -148,7 +151,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.contractType.loading}</p>
             </div>
           </div>
         ) : (

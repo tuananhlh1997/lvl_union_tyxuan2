@@ -17,11 +17,20 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 export default function Sidebar() {
-  const { language } = useLanguage()
+  const { language, t } = useLanguage()
   const location = useLocation()
   const navigate = useNavigate()
   const { data: menus = [], isLoading: loading } = useMenus()
   const { data: permissions = [] } = useRolePermissions()
+
+  const getTranslation = (key: string) => {
+    const keys = key.split('.')
+    let value: any = t
+    for (const k of keys) {
+      value = value?.[k]
+    }
+    return value || key
+  }
 
   const getMenuName = (menu: MenuItem) => {
     return language === 'en' ? menu.menu_Name_EN : menu.menu_Name
@@ -83,6 +92,7 @@ export default function Sidebar() {
           'NS-BB-TKBB': ['statisticsRating_year', 'statisticsRating_month', 'statisticsRating_factory', 'statisticsRating_isDetail', 'statisticsRating_isManager'],
           'NS-DKKCB': ['medicalRegister_selectedDepartment', 'medicalRegister_selectedDate'],
           'NS-NS-CNHSNS': ['updateProfile_searchText', 'updateProfile_searchType', 'updateProfile_selectedZone', 'updateProfile_hasSearched'],
+          'NS-NS-TD': ['recruitment_fromDate', 'recruitment_toDate', 'recruitment_activeTab'],
           'HT-ND': ['user_searchTerm'],
           'HT-CT': ['program_searchTerm'],
           'HT-PQ': ['permission_searchTerm'],
@@ -190,7 +200,7 @@ export default function Sidebar() {
                 : 'text-gray-700 hover:text-blue-600 hover:bg-blue-50'
             }`}
           >
-            <span>Trang chủ</span>
+            <span>{getTranslation('home.homeMenu')}</span>
             {isActive('/') && (
               <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-blue-600"></span>
             )}

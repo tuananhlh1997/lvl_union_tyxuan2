@@ -9,12 +9,15 @@ import { useSessionStorage } from '@/shared/useSessionStorage'
 import { useUsers, useDeleteUser, useToggleLockUser } from './hooks'
 import { useAuthStore } from '@/modules/auth/authStore'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import AddUserDialog from './AddUserDialog'
 import EditUserDialog from './EditUserDialog'
+import DeleteUserDialog from './DeleteUserDialog'
 
 const ITEMS_PER_PAGE = 50
 
 export default function UserPage() {
+  const { t } = useLanguage()
   const currentUser = useAuthStore((s) => s.user)
   const { toast } = useToast()
   const { data: users = [], isLoading } = useUsers()
@@ -26,8 +29,18 @@ export default function UserPage() {
   const [editingUser, setEditingUser] = useState<User | null>(null)
   const [showEditModal, setShowEditModal] = useState(false)
   const [deleteConfirmUserId, setDeleteConfirmUserId] = useState<string | null>(null)
+  const [deleteConfirmUser, setDeleteConfirmUser] = useState<User | null>(null)
   const [lockConfirmUserId, setLockConfirmUserId] = useState<string | null>(null)
   const [filteredData, setFilteredData] = useState<User[]>([])
+
+  const getTranslation = (key: string) => {
+    const keys = key.split('.')
+    let value: any = t.user
+    for (const k of keys.slice(1)) {
+      value = value?.[k]
+    }
+    return typeof value === 'string' ? value : key
+  }
 
   const canAdd = permissions?.can_Add ?? true
   const canEdit = permissions?.can_Edit ?? true
@@ -41,29 +54,8 @@ export default function UserPage() {
     setFilteredData(filtered)
   }, [searchTerm, users])
 
-  const handleDelete = (user_ID: string) => {
-    setDeleteConfirmUserId(user_ID)
-  }
-
-  const confirmDelete = async () => {
-    if (!deleteConfirmUserId) return
-    try {
-      const res = await deleteUserMutation.mutateAsync(deleteConfirmUserId)
-      toast({
-        title: 'Thành công',
-        description: res.data?.messageVi || 'Xóa người dùng thành công',
-        variant: 'success',
-      })
-    } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa người dùng thất bại'
-      toast({
-        title: 'Lỗi',
-        description: errorMsg,
-        variant: 'destructive',
-      })
-    } finally {
-      setDeleteConfirmUserId(null)
-    }
+  const handleDelete = (user: User) => {
+    setDeleteConfirmUser(user)
   }
 
   const handleToggleLock = (user: User) => {
@@ -77,14 +69,14 @@ export default function UserPage() {
     try {
       await toggleLockMutation.mutateAsync({ user_ID: lockConfirmUserId, is_Lock: !user.is_Lock })
       toast({
-        title: 'Thành công',
-        description: user.is_Lock ? 'Mở khóa người dùng thành công' : 'Khóa người dùng thành công',
+        title: getTranslation('user.error'),
+        description: user.is_Lock ? getTranslation('user.unlockSuccess') : getTranslation('user.lockSuccess'),
         variant: 'success',
       })
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thao tác thất bại'
+      const errorMsg = (err as any)?.response?.data?.messageVi || getTranslation('user.lockFailed')
       toast({
-        title: 'Lỗi',
+        title: getTranslation('user.error'),
         description: errorMsg,
         variant: 'destructive',
       })
@@ -95,7 +87,7 @@ export default function UserPage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{getTranslation('user.edit')}</span>
     </div>
   )
 
@@ -112,7 +104,7 @@ export default function UserPage() {
             onClick={() => { setEditingUser(params.data); setShowEditModal(true); }}
             disabled={!canEdit}
             className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Sửa"
+            title={getTranslation('user.edit')}
           >
             <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -122,7 +114,7 @@ export default function UserPage() {
             onClick={() => handleToggleLock(params.data)}
             disabled={toggleLockMutation.isPending || currentUser?.user_ID === params.data.user_ID}
             className="p-1 rounded hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed"
-            title={params.data.is_Lock ? 'Mở khóa' : 'Khóa'}
+            title={params.data.is_Lock ? getTranslation('user.unlock') : getTranslation('user.lock')}
           >
             <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {params.data.is_Lock ? (
@@ -133,10 +125,10 @@ export default function UserPage() {
             </svg>
           </button>
           <button
-            onClick={() => handleDelete(params.data.user_ID)}
+            onClick={() => handleDelete(params.data)}
             disabled={!canDelete}
             className="p-1 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Xóa"
+            title={getTranslation('user.delete')}
           >
             <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -145,37 +137,37 @@ export default function UserPage() {
         </div>
       ),
     },
-    { field: 'user_ID', headerName: 'Mã Người Dùng', width: 150, pinned: 'left', filter: true },
-    { field: 'fullName', headerName: 'Họ Và Tên', width: 200, pinned: 'left', filter: true },
+    { field: 'user_ID', headerName: getTranslation('user.userCode'), width: 150, pinned: 'left', filter: true },
+    { field: 'fullName', headerName: getTranslation('user.fullName'), width: 200, pinned: 'left', filter: true },
     {
       field: 'is_Admin',
-      headerName: 'Quản Trị Viên',
+      headerName: getTranslation('user.isAdmin'),
       width: 130,
       cellClass: 'ag-center-aligned',
       headerClass: 'ag-center-aligned',
       cellRenderer: (params: any) => (
         <span className={`px-1.5 py-0.5 rounded text-xs font-semibold ${params.value ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'}`}>
-          {params.value ? 'Có' : 'Không'}
+          {params.value ? getTranslation('user.yes') : getTranslation('user.no')}
         </span>
       ),
     },
     {
       field: 'start_Date',
-      headerName: 'Ngày Bắt Đầu',
+      headerName: getTranslation('user.startDate'),
       width: 120,
       filter: true,
       valueFormatter: (params) => new Date(params.value).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
     },
-    { field: 'roles', headerName: 'Vai Trò', width: 150, filter: true, valueFormatter: (params) => params.value || '-' },
+    { field: 'roles', headerName: getTranslation('user.roles'), width: 150, filter: true, valueFormatter: (params) => params.value || '-' },
     {
       field: 'is_Lock',
-      headerName: 'Trạng Thái',
+      headerName: getTranslation('user.status'),
       width: 120,
       cellClass: 'ag-center-aligned',
       headerClass: 'ag-center-aligned',
       cellRenderer: (params: any) => (
         <span className={`px-1.5 py-0.5 rounded text-xs font-semibold ${params.value ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
-          {params.value ? 'Khóa' : 'Hoạt Động'}
+          {params.value ? getTranslation('user.locked') : getTranslation('user.active')}
         </span>
       ),
     },
@@ -184,48 +176,20 @@ export default function UserPage() {
   return (
     <>
       <style>{TABLE_HEADER_STYLE}</style>
-      {deleteConfirmUserId && (
-        <>
-          <div className="fixed inset-0 bg-black/50 z-40" />
-          <div className="fixed inset-0 flex items-center justify-center z-50">
-            <div className="rounded-lg shadow-lg p-6 max-w-sm bg-white">
-              <h2 className="text-lg font-bold mb-4">Xác nhận xóa</h2>
-              <p className="text-sm mb-6 text-gray-700">
-                Bạn có chắc chắn muốn xóa người dùng{' '}
-                <strong>{users.find((u: User) => u.user_ID === deleteConfirmUserId)?.fullName}</strong>?
-              </p>
-              <div className="flex gap-2 justify-end">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setDeleteConfirmUserId(null)}
-                  disabled={deleteUserMutation.isPending}
-                  className="!px-3 !py-1.5 !h-8 !text-xs"
-                >
-                  Hủy
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={confirmDelete}
-                  disabled={deleteUserMutation.isPending}
-                  className="!px-3 !py-1.5 !h-8 !text-xs"
-                >
-                  {deleteUserMutation.isPending ? 'Đang xóa...' : 'Xóa'}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
+      <DeleteUserDialog
+        open={deleteConfirmUser !== null}
+        onOpenChange={(open) => !open && setDeleteConfirmUser(null)}
+        onSuccess={() => setDeleteConfirmUser(null)}
+        data={deleteConfirmUser}
+      />
       {lockConfirmUserId && (
         <>
           <div className="fixed inset-0 bg-black/50 z-40" />
           <div className="fixed inset-0 flex items-center justify-center z-50">
             <div className="rounded-lg shadow-lg p-6 max-w-sm bg-white">
-              <h2 className="text-lg font-bold mb-4">Xác nhận</h2>
+              <h2 className="text-lg font-bold mb-4">{getTranslation('user.confirmLock')}</h2>
               <p className="text-sm mb-6 text-gray-700">
-                Bạn có chắc chắn muốn {users.find((u: User) => u.user_ID === lockConfirmUserId)?.is_Lock ? 'mở khóa' : 'khóa'} tài khoản{' '}
+                {users.find((u: User) => u.user_ID === lockConfirmUserId)?.is_Lock ? getTranslation('user.unlockMessage') : getTranslation('user.lockMessage')}{' '}
                 <strong>{users.find((u: User) => u.user_ID === lockConfirmUserId)?.fullName}</strong>?
               </p>
               <div className="flex gap-2 justify-end">
@@ -236,7 +200,7 @@ export default function UserPage() {
                   disabled={toggleLockMutation.isPending}
                   className="!px-3 !py-1.5 !h-8 !text-xs"
                 >
-                  Hủy
+                  {getTranslation('user.cancel')}
                 </Button>
                 <Button
                   size="sm"
@@ -244,7 +208,7 @@ export default function UserPage() {
                   disabled={toggleLockMutation.isPending}
                   className="!px-3 !py-1.5 !h-8 !text-xs"
                 >
-                  {toggleLockMutation.isPending ? 'Đang xử lý...' : 'Xác nhận'}
+                  {toggleLockMutation.isPending ? getTranslation('user.processing') : getTranslation('user.confirm')}
                 </Button>
               </div>
             </div>
@@ -255,7 +219,7 @@ export default function UserPage() {
         <div className="flex justify-between items-center mb-1 pb-1 gap-2">
           <input
             type="text"
-            placeholder="Tìm kiếm..."
+            placeholder={getTranslation('user.search')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -267,7 +231,7 @@ export default function UserPage() {
             disabled={!canAdd}
           >
             <Plus className="h-3.5 w-3.5 mr-1" />
-            Thêm
+            {getTranslation('user.add')}
           </Button>
         </div>
 
@@ -275,7 +239,7 @@ export default function UserPage() {
           <div className="flex items-center justify-center h-full text-gray-500">
             <div className="text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p>Đang tải...</p>
+              <p>{getTranslation('user.loading')}</p>
             </div>
           </div>
         ) : (

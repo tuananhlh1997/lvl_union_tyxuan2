@@ -1,8 +1,10 @@
+import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteVacation } from './hooks'
 import type { Vacation } from './api'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface DeleteVacationDialogProps {
   open: boolean
@@ -12,6 +14,7 @@ interface DeleteVacationDialogProps {
 }
 
 export default function DeleteVacationDialog({ open, onOpenChange, onSuccess, data }: DeleteVacationDialogProps) {
+  const { language, t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteVacation()
 
@@ -20,16 +23,16 @@ export default function DeleteVacationDialog({ open, onOpenChange, onSuccess, da
     try {
       await deleteMutation.mutateAsync(data.vacation_Serial_Key)
       toast({
-        title: 'Thành công',
-        description: 'Xóa loại phép thành công',
+        title: t.vacation.success,
+        description: t.vacation.deleteSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa loại phép thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.vacation.deleteFailed
       toast({
-        title: 'Lỗi',
+        title: t.vacation.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -40,17 +43,18 @@ export default function DeleteVacationDialog({ open, onOpenChange, onSuccess, da
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Xác nhận xóa</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.vacation.confirmDelete}</DialogTitle>
+          <DialogDescription className="sr-only">Delete vacation confirmation</DialogDescription>
         </DialogHeader>
         <p className="text-sm text-gray-700">
-          Bạn có chắc chắn muốn xóa loại phép <strong>{data?.vacation_Name}</strong>?
+          {t.vacation.deleteMessage} <strong>{data?.vacation_Name}</strong>?
         </p>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            Hủy
+            {t.vacation.cancel}
           </Button>
           <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.vacation.deleting : t.vacation.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

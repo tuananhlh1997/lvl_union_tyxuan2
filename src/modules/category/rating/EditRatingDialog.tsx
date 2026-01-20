@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import { type Rating } from './api'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateRating } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface EditRatingDialogProps {
@@ -14,6 +15,7 @@ interface EditRatingDialogProps {
 }
 
 export default function EditRatingDialog({ open, data, onOpenChange, onSuccess }: EditRatingDialogProps) {
+  const { t, language } = useLanguage()
   const { toast } = useToast()
   const updateRatingMutation = useUpdateRating()
   const user = useAuthStore((s) => s.user)
@@ -36,7 +38,7 @@ export default function EditRatingDialog({ open, data, onOpenChange, onSuccess }
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.rating_Name.trim()) errors.rating_Name = 'Tên loại bình bầu không được bỏ trống'
+    if (!formData.rating_Name.trim()) errors.rating_Name = t.rating.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -54,16 +56,16 @@ export default function EditRatingDialog({ open, data, onOpenChange, onSuccess }
         }
       })
       toast({
-        title: 'Thành công',
-        description: 'Cập nhật loại bình bầu thành công',
+        title: t.rating.success,
+        description: t.rating.updateSuccess,
         variant: 'success',
       })
       onSuccess()
       onOpenChange(false)
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Cập nhật loại bình bầu thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.rating.updateFailed
       toast({
-        title: 'Lỗi',
+        title: t.rating.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -73,13 +75,14 @@ export default function EditRatingDialog({ open, data, onOpenChange, onSuccess }
   return (
     <Dialog open={open}>
       <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
+        <DialogDescription className="sr-only">Edit rating dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Sửa Loại Bình Bầu</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.rating.edit} {t.rating.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Loại Bình Bầu</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.rating.code}</label>
             <input
               type="text"
               value={formData.rating_ID}
@@ -88,11 +91,11 @@ export default function EditRatingDialog({ open, data, onOpenChange, onSuccess }
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Loại Bình Bầu <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.rating.name}<span className="text-red-500">*</span></label>
             <input
               ref={ratingNameInputRef}
               type="text"
-              placeholder="Tên loại bình bầu"
+              placeholder={t.rating.name}
               value={formData.rating_Name}
               onChange={(e) => {
                 setFormData({ ...formData, rating_Name: e.target.value })
@@ -109,10 +112,10 @@ export default function EditRatingDialog({ open, data, onOpenChange, onSuccess }
         </div>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-8 !text-xs">
-            Hủy
+            {t.rating.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={updateRatingMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updateRatingMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updateRatingMutation.isPending ? t.rating.updating : t.rating.update}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useEducations, useExportEducationsExcel } from './hooks'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import AddEducationDialog from './AddEducationDialog'
 import EditEducationDialog from './EditEducationDialog'
 import DeleteEducationDialog from './DeleteEducationDialog'
@@ -16,7 +17,9 @@ const ITEMS_PER_PAGE = 50
 
 export default function EducationPage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: educations = [], isLoading, refetch } = useEducations()
+  const educationList = Array.isArray(educations) ? educations : educations?.data || []
   const exportMutation = useExportEducationsExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-HV')
   const [searchText, setSearchText] = useSessionStorage('education_searchText', '')
@@ -32,7 +35,7 @@ export default function EducationPage() {
   const canDelete = permissions?.can_Delete ?? false
 
   useEffect(() => {
-    const filtered = educations.filter(item => {
+    const filtered = educationList.filter(item => {
       const search = searchText.toLowerCase()
       return (
         item.education_ID.toLowerCase().includes(search) ||
@@ -40,17 +43,25 @@ export default function EducationPage() {
       )
     })
     setFilteredData(filtered)
-  }, [searchText, educations])
+  }, [searchText, educationList])
 
   const handleRefreshData = async () => {
-    await refetch()
+    const result = await refetch()
+    if (result.data?.message) {
+      const msg = result.data.messageVi || result.data.message
+      toast({
+        title: t.education.success,
+        description: msg,
+        variant: 'success',
+      })
+    }
   }
 
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.education.error,
+        description: t.education.noData,
         variant: 'destructive',
       })
       return
@@ -64,14 +75,14 @@ export default function EducationPage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.education.success,
+        description: t.education.exportSuccess,
         variant: 'success',
       })
     } catch (err) {
       toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
+        title: t.education.error,
+        description: t.education.exportFailed,
         variant: 'destructive',
       })
     }
@@ -84,7 +95,7 @@ export default function EducationPage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.education.actions}</span>
     </div>
   )
 
@@ -97,19 +108,19 @@ export default function EducationPage() {
       headerClass: 'ag-center-aligned',
       cellRenderer: (params: any) => (
         <div className="flex gap-1 justify-center items-center">
-          <button onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }} disabled={!canEdit} className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed" title="Sửa">
+          <button onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }} disabled={!canEdit} className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed" title={t.education.edit}>
             <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
           </button>
-          <button onClick={() => handleDelete(params.data)} disabled={!canDelete} className="p-1 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed" title="Xóa">
+          <button onClick={() => handleDelete(params.data)} disabled={!canDelete} className="p-1 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed" title={t.education.delete}>
             <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
           </button>
         </div>
       ),
     },
-    { field: 'education_ID', headerName: 'Mã Học Vấn', width: 150, pinned: 'left', filter: true },
-    { field: 'education_Name', headerName: 'Tên Học Vấn', width: 250, pinned: 'left', filter: true },
-    { field: 'remark', headerName: 'Ghi Chú', width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
-  ], [canEdit, canDelete])
+    { field: 'education_ID', headerName: t.education.educationCode, width: 150, pinned: 'left', filter: true },
+    { field: 'education_Name', headerName: t.education.educationName, width: 250, pinned: 'left', filter: true },
+    { field: 'remark', headerName: t.education.remark, width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -119,7 +130,7 @@ export default function EducationPage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo mã, tên học vấn..."
+              placeholder={t.education.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -133,7 +144,7 @@ export default function EducationPage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-              Thêm
+{t.education.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -142,7 +153,7 @@ export default function EducationPage() {
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-              {exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.education.exporting : t.education.export}
             </Button>
           </div>
         </div>
@@ -150,7 +161,7 @@ export default function EducationPage() {
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.education.loading}</p>
             </div>
           </div>
         ) : (

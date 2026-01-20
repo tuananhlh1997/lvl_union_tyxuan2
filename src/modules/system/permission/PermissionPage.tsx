@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Download, Plus } from 'lucide-react'
 import { Combobox } from '@/components/ui/combobox'
 import { useToast } from '@/components/ui/use-toast'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import {
   Table,
   TableBody,
@@ -18,6 +19,7 @@ import { useRolePermissions, useMenus, useSetRolePermissions, useDeleteRolePermi
 
 export default function PermissionPage() {
   const { toast } = useToast()
+  const { t } = useLanguage()
   const { data: roles = [] } = useRoles()
   const { data: allMenus = [] } = useMenus()
   const { data: userPermissions } = useCurrentUserPermissions('HT-PQ')
@@ -55,14 +57,14 @@ export default function PermissionPage() {
         permissions: localPermissions,
       })
       toast({
-        title: 'Thành công',
-        description: 'Lưu quyền thành công',
+        title: t.permission.success,
+        description: t.permission.saveSuccess,
         variant: 'success',
       })
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : 'Lưu quyền thất bại')
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : t.permission.saveFailed)
       toast({
-        title: 'Lỗi',
+        title: t.permission.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -106,14 +108,14 @@ export default function PermissionPage() {
       setLocalPermissions([...localPermissions, ...newPermissions])
       setSelectedMenusToAdd([])
       toast({
-        title: 'Thành công',
-        description: `Thêm ${newPermissions.length} quyền thành công`,
+        title: t.permission.success,
+        description: `${t.permission.addSuccess} ${newPermissions.length}`,
         variant: 'success',
       })
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : 'Thêm quyền thất bại')
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : t.permission.addFailed)
       toast({
-        title: 'Lỗi',
+        title: t.permission.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -132,16 +134,16 @@ export default function PermissionPage() {
         roleId: selectedRole,
       })
       toast({
-        title: 'Thành công',
-        description: 'Xóa quyền thành công',
+        title: t.permission.success,
+        description: t.permission.deleteSuccess,
         variant: 'success',
       })
       setLocalPermissions(localPermissions.filter(p => p.menu_ID !== deleteConfirmMenuId))
       refetch()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : 'Xóa quyền thất bại')
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : t.permission.deleteFailed)
       toast({
-        title: 'Lỗi',
+        title: t.permission.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -151,12 +153,12 @@ export default function PermissionPage() {
   }
 
   const permissionTypes = [
-    { key: 'can_View', label: 'Xem' },
-    { key: 'can_Add', label: 'Thêm' },
-    { key: 'can_Edit', label: 'Sửa' },
-    { key: 'can_Delete', label: 'Xóa' },
-    { key: 'can_Report', label: 'Báo cáo' },
-    { key: 'can_Export', label: 'Xuất' },
+    { key: 'can_View', label: t.permission.view },
+    { key: 'can_Add', label: t.permission.addPermission },
+    { key: 'can_Edit', label: t.permission.edit },
+    { key: 'can_Delete', label: t.permission.deletePermission },
+    { key: 'can_Report', label: t.permission.report },
+    { key: 'can_Export', label: t.permission.export },
   ]
 
   const getAvailableMenus = () => {
@@ -178,16 +180,16 @@ export default function PermissionPage() {
         deletePermissionMutation.mutateAsync({ menuId, roleId: selectedRole })
       ))
       toast({
-        title: 'Thành công',
-        description: `Xóa ${selectedMenusToDelete.length} quyền thành công`,
+        title: t.permission.success,
+        description: `${t.permission.deleteSuccess} ${selectedMenusToDelete.length}`,
         variant: 'success',
       })
       setLocalPermissions(localPermissions.filter(p => !selectedMenusToDelete.includes(p.menu_ID)))
       setSelectedMenusToDelete([])
       refetch()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : 'Xóa quyền thất bại')
-      toast({ title: 'Lỗi', description: errorMsg, variant: 'destructive' })
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : t.permission.deleteFailed)
+      toast({ title: t.permission.error, description: errorMsg, variant: 'destructive' })
     }
   }
 
@@ -210,14 +212,14 @@ export default function PermissionPage() {
           <div className="fixed inset-0 bg-black/50 z-40" />
           <div className="fixed inset-0 flex items-center justify-center z-50">
             <div className="rounded-lg shadow-lg p-6 max-w-sm bg-white">
-              <h2 className="text-lg font-bold mb-4">Xác nhận xóa</h2>
-              <p className="text-sm mb-6 text-gray-700">Bạn có chắc chắn muốn xóa quyền <strong>{localPermissions.find(p => p.menu_ID === deleteConfirmMenuId)?.menu_Name}</strong>?</p>
+              <h2 className="text-lg font-bold mb-4">{t.permission.confirmDelete}</h2>
+              <p className="text-sm mb-6 text-gray-700">{t.permission.deleteMessage} <strong>{localPermissions.find(p => p.menu_ID === deleteConfirmMenuId)?.menu_Name}</strong>?</p>
               <div className="flex gap-2 justify-end">
                 <Button variant="outline" size="sm" onClick={() => setDeleteConfirmMenuId(null)} disabled={deletePermissionMutation.isPending} className="!px-3 !py-1.5 !h-8 !text-xs">
-                  Hủy
+                  {t.permission.cancel}
                 </Button>
                 <Button size="sm" variant="destructive" onClick={confirmDeletePermission} disabled={deletePermissionMutation.isPending} className="!px-3 !py-1.5 !h-8 !text-xs">
-                  {deletePermissionMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+                  {deletePermissionMutation.isPending ? t.permission.deleting : t.permission.delete}
                 </Button>
               </div>
             </div>
@@ -231,7 +233,7 @@ export default function PermissionPage() {
               options={roles.map((role) => ({ value: role.role_ID, label: role.role_Name }))}
               value={selectedRole}
               onValueChange={handleRoleChange}
-              placeholder="Chọn vai trò..."
+              placeholder={t.permission.selectRole}
               compact
             />
           </div>
@@ -240,7 +242,7 @@ export default function PermissionPage() {
           <div className="grid grid-cols-4 gap-2 flex-1 min-h-0 px-2 pb-2">
             <div className="col-span-1 flex flex-col border rounded min-h-0 border-gray-200 bg-white">
               <div className="p-2 border-b flex-shrink-0 flex items-center justify-between border-gray-200 bg-gray-50">
-                <label className="text-xs font-medium text-gray-700">Chọn Menu</label>
+                <label className="text-xs font-medium text-gray-700">{t.permission.selectMenu}</label>
                 {getAvailableMenus().length > 0 && (
                   <div className="flex gap-1">
                     <button onClick={handleSelectAll} className="text-sm font-bold text-blue-600 hover:text-blue-700" title="Chọn tất cả">✓</button>
@@ -269,7 +271,7 @@ export default function PermissionPage() {
               </div>
               <div className="p-1 border-t flex-shrink-0 border-gray-300">
                 <Button size="sm" onClick={handleAddPermissions} disabled={selectedMenusToAdd.length === 0 || !canAdd} className="w-full !px-2 !py-1 !h-7 !text-xs">
-                  Thêm ({selectedMenusToAdd.length})
+                  {t.permission.add} ({selectedMenusToAdd.length})
                 </Button>
               </div>
             </div>
@@ -277,13 +279,13 @@ export default function PermissionPage() {
               {localPermissions.length > 0 && (
                 <div className="p-1 border-b flex-shrink-0 flex gap-1 items-center border-gray-200">
                   <Button size="sm" onClick={handleBulkDeletePermissions} disabled={selectedMenusToDelete.length === 0 || !canDelete} className="!bg-red-600 hover:!bg-red-700 !text-white !px-2 !py-1 !h-7 !text-xs">
-                    Xóa ({selectedMenusToDelete.length})
+                    {t.permission.delete} ({selectedMenusToDelete.length})
                   </Button>
                   <button onClick={handleSelectAllDelete} className="text-sm font-bold px-2 text-red-600 hover:text-red-700" title="Chọn tất cả">✓</button>
                   <button onClick={handleDeselectAllDelete} className="text-sm font-bold px-2 text-gray-600 hover:text-gray-700" title="Bỏ chọn">✕</button>
                   <div className="flex-1"></div>
                   <Button onClick={handleSave} disabled={setPermissionsMutation.isPending || !canEdit} className="!bg-blue-600 hover:!bg-blue-700 !text-white !px-2 !py-1 !h-7 !text-xs">
-                    {setPermissionsMutation.isPending ? 'Lưu...' : 'Lưu'}
+                    {setPermissionsMutation.isPending ? t.permission.saving : t.permission.save}
                   </Button>
                 </div>
               )}
@@ -292,18 +294,18 @@ export default function PermissionPage() {
                   <div className="flex items-center justify-center h-full text-gray-500">
                     <div className="text-center">
                       <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                      <p>Đang tải...</p>
+                      <p>{t.permission.loading}</p>
                     </div>
                   </div>
                 ) : (
                   <Table className="text-xs whitespace-nowrap">
                     <TableHeader className="sticky top-0 z-10 bg-white">
                       <TableRow className="border-gray-200">
-                        <TableHead className="border-r font-bold px-2 py-1 text-xs bg-white border-gray-200 text-black">Menu</TableHead>
+                        <TableHead className="border-r font-bold px-2 py-1 text-xs bg-white border-gray-200 text-black">{t.permission.menu}</TableHead>
                         {permissionTypes.map((type) => (
                           <TableHead key={type.key} className="border-r font-bold px-2 py-1 text-center text-xs bg-white border-gray-200 text-black">{type.label}</TableHead>
                         ))}
-                        <TableHead className="border-r font-bold px-2 py-1 text-xs bg-white border-gray-200 text-black">Hành Động</TableHead>
+                        <TableHead className="border-r font-bold px-2 py-1 text-xs bg-white border-gray-200 text-black">{t.permission.actions}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>

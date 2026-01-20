@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateMonthHoliday } from './hooks'
 import { type MonthHoliday } from './api'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface EditMonthHolidayDialogProps {
   open: boolean
@@ -13,6 +14,7 @@ interface EditMonthHolidayDialogProps {
 }
 
 export default function EditMonthHolidayDialog({ open, onOpenChange, data, onSuccess }: EditMonthHolidayDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const updateMutation = useUpdateMonthHoliday()
   const [formData, setFormData] = useState({ month_Year: '', from_Date: '', to_Date: '' })
@@ -32,9 +34,9 @@ export default function EditMonthHolidayDialog({ open, onOpenChange, data, onSuc
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.month_Year.trim()) errors.month_Year = 'Tháng/Năm không được bỏ trống'
-    if (!formData.from_Date) errors.from_Date = 'Từ ngày không được bỏ trống'
-    if (!formData.to_Date) errors.to_Date = 'Đến ngày không được bỏ trống'
+    if (!formData.month_Year.trim()) errors.month_Year = t.monthHoliday.nameRequired
+    if (!formData.from_Date) errors.from_Date = t.monthHoliday.nameRequired
+    if (!formData.to_Date) errors.to_Date = t.monthHoliday.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -51,16 +53,16 @@ export default function EditMonthHolidayDialog({ open, onOpenChange, data, onSuc
         },
       })
       toast({
-        title: 'Thành công',
-        description: 'Cập nhật ngày công thành công',
+        title: t.monthHoliday.success,
+        description: t.monthHoliday.updateSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Cập nhật ngày công thất bại'
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.monthHoliday.updateFailed
       toast({
-        title: 'Lỗi',
+        title: t.monthHoliday.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -70,13 +72,14 @@ export default function EditMonthHolidayDialog({ open, onOpenChange, data, onSuc
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-4">
+        <DialogDescription className="sr-only">Edit month holiday dialog</DialogDescription>
         <DialogHeader className="pb-2">
-          <DialogTitle className="text-lg font-bold">Sửa Ngày Công</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.monthHoliday.edit} {t.monthHoliday.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2.5">
           <div>
-            <label className="text-sm font-medium block mb-1.5 text-gray-700">Tháng/Năm (MM-YYYY)</label>
+            <label className="text-sm font-medium block mb-1.5 text-gray-700">{t.monthHoliday.monthYear} (MM-YYYY)</label>
             <input
               type="text"
               value={formData.month_Year}
@@ -85,7 +88,7 @@ export default function EditMonthHolidayDialog({ open, onOpenChange, data, onSuc
             />
           </div>
           <div>
-            <label className="text-sm font-medium block mb-1.5 text-gray-700">Từ Ngày <span className="text-red-500">*</span></label>
+            <label className="text-sm font-medium block mb-1.5 text-gray-700">{t.monthHoliday.fromDate} <span className="text-red-500">*</span></label>
             <input
               type="date"
               value={formData.from_Date}
@@ -102,7 +105,7 @@ export default function EditMonthHolidayDialog({ open, onOpenChange, data, onSuc
             {fieldErrors.from_Date && <p className="text-red-500 text-xs mt-1">{fieldErrors.from_Date}</p>}
           </div>
           <div>
-            <label className="text-sm font-medium block mb-1.5 text-gray-700">Đến Ngày <span className="text-red-500">*</span></label>
+            <label className="text-sm font-medium block mb-1.5 text-gray-700">{t.monthHoliday.toDate} <span className="text-red-500">*</span></label>
             <input
               type="date"
               value={formData.to_Date}
@@ -124,10 +127,10 @@ export default function EditMonthHolidayDialog({ open, onOpenChange, data, onSuc
             e.stopPropagation()
             onOpenChange(false)
           }}>
-            Hủy
+            {t.monthHoliday.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={updateMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white">
-            {updateMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updateMutation.isPending ? t.monthHoliday.updating : t.monthHoliday.update}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteJob } from './hooks'
 import type { Job } from './api'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface DeleteJobDialogProps {
   open: boolean
@@ -12,6 +13,7 @@ interface DeleteJobDialogProps {
 }
 
 export default function DeleteJobDialog({ open, onOpenChange, onSuccess, data }: DeleteJobDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteJob()
 
@@ -20,16 +22,16 @@ export default function DeleteJobDialog({ open, onOpenChange, onSuccess, data }:
     try {
       await deleteMutation.mutateAsync(data.job_Serial_Key)
       toast({
-        title: 'Thành công',
-        description: 'Xóa công việc thành công',
+        title: t.job.success,
+        description: t.job.deleteSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
-    } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa công việc thất bại'
+    } catch (err: any) {
+      const errorMsg = (err?.response?.data?.messageVi || err?.response?.data?.message || t.job.deleteFailed)
       toast({
-        title: 'Lỗi',
+        title: t.job.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -40,17 +42,17 @@ export default function DeleteJobDialog({ open, onOpenChange, onSuccess, data }:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Xác nhận xóa</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.job.confirmDelete}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-gray-700">
-          Bạn có chắc chắn muốn xóa công việc <strong>{data?.job_Name}</strong>?
+          {t.job.deleteMessage} <strong>{data?.job_Name}</strong>?
         </p>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            Hủy
+            {t.job.cancel}
           </Button>
           <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.job.deleting : t.job.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

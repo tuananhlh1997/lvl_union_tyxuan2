@@ -6,6 +6,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useMonthHolidays, useHolidays, useExportMonthHolidaysExcel, useExportHolidaysExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddMonthHolidayDialog from './AddMonthHolidayDialog'
 import EditMonthHolidayDialog from './EditMonthHolidayDialog'
@@ -18,6 +19,7 @@ const ITEMS_PER_PAGE = 50
 
 export default function MonthHolidayPage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: monthHolidays = [], isLoading: monthLoading, refetch: refetchMonths } = useMonthHolidays()
   const { data: holidays = [], isLoading: holidayLoading, refetch: refetchHolidays } = useHolidays()
   const exportMonthMutation = useExportMonthHolidaysExcel()
@@ -84,33 +86,33 @@ export default function MonthHolidayPage() {
 
   const handleExportMonths = async () => {
     if (filteredMonths.length === 0) {
-      toast({ title: 'Lỗi', description: 'Không có dữ liệu để xuất', variant: 'destructive' })
+      toast({ title: t.monthHoliday.error, description: t.monthHoliday.noData, variant: 'destructive' })
       return
     }
     try {
       await exportMonthMutation.mutateAsync(filteredMonths)
-      toast({ title: 'Thành công', description: 'Xuất Excel thành công', variant: 'success' })
+      toast({ title: t.monthHoliday.success, description: t.monthHoliday.exportSuccess, variant: 'success' })
     } catch {
-      toast({ title: 'Lỗi', description: 'Xuất Excel thất bại', variant: 'destructive' })
+      toast({ title: t.monthHoliday.error, description: t.monthHoliday.exportFailed, variant: 'destructive' })
     }
   }
 
   const handleExportHolidays = async () => {
     if (filteredHolidays.length === 0) {
-      toast({ title: 'Lỗi', description: 'Không có dữ liệu để xuất', variant: 'destructive' })
+      toast({ title: t.monthHoliday.error, description: t.monthHoliday.noData, variant: 'destructive' })
       return
     }
     try {
       await exportHolidayMutation.mutateAsync(filteredHolidays)
-      toast({ title: 'Thành công', description: 'Xuất Excel thành công', variant: 'success' })
+      toast({ title: t.monthHoliday.success, description: t.monthHoliday.exportSuccess, variant: 'success' })
     } catch {
-      toast({ title: 'Lỗi', description: 'Xuất Excel thất bại', variant: 'destructive' })
+      toast({ title: t.monthHoliday.error, description: t.monthHoliday.exportFailed, variant: 'destructive' })
     }
   }
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.monthHoliday.actions}</span>
     </div>
   )
 
@@ -132,11 +134,11 @@ export default function MonthHolidayPage() {
         </div>
       ),
     },
-    { field: 'month_Year', headerName: 'Tháng/Năm', width: 120, pinned: 'left', filter: true },
-    { field: 'from_Date', headerName: 'Từ Ngày', width: 120, filter: true, valueFormatter: (params) => formatDate(params.value) },
-    { field: 'to_Date', headerName: 'Đến Ngày', width: 120, filter: true, valueFormatter: (params) => formatDate(params.value) },
-    { field: 'number_Day', headerName: 'Số Ngày', width: 100, filter: true },
-  ], [canEdit, canDelete])
+    { field: 'month_Year', headerName: t.monthHoliday.monthYear, width: 120, pinned: 'left', filter: true },
+    { field: 'from_Date', headerName: t.monthHoliday.fromDate, width: 120, filter: true, valueFormatter: (params) => formatDate(params.value) },
+    { field: 'to_Date', headerName: t.monthHoliday.toDate, width: 120, filter: true, valueFormatter: (params) => formatDate(params.value) },
+    { field: 'number_Day', headerName: t.monthHoliday.numberDay, width: 100, filter: true },
+  ], [canEdit, canDelete, t, language])
 
   const holidayColumns: ColDef<Holiday>[] = useMemo(() => [
     {
@@ -156,37 +158,37 @@ export default function MonthHolidayPage() {
         </div>
       ),
     },
-    { field: 'holiday_Day', headerName: 'Ngày', width: 120, pinned: 'left', filter: true, valueFormatter: (params) => formatDate(params.value) },
-    { field: 'holiday_Name', headerName: 'Tên Ngày Lễ', width: 200, pinned: 'left', filter: true },
-    { field: 'remark', headerName: 'Ghi Chú', width: 200, filter: true },
-  ], [canEdit, canDelete])
+    { field: 'holiday_Day', headerName: t.monthHoliday.day, width: 120, pinned: 'left', filter: true, valueFormatter: (params) => formatDate(params.value) },
+    { field: 'holiday_Name', headerName: t.monthHoliday.name, width: 200, pinned: 'left', filter: true },
+    { field: 'remark', headerName: t.monthHoliday.remark, width: 200, filter: true },
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
       <style>{TABLE_HEADER_STYLE}</style>
       <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
         {monthLoading || holidayLoading ? (
-          <div className="text-center py-4 text-gray-500">Đang tải...</div>
+          <div className="text-center py-4 text-gray-500">{t.monthHoliday.loading}</div>
         ) : (
           <div className="flex-1 overflow-auto flex gap-4">
             {/* Ngày Công */}
             <div className="flex-1 flex flex-col min-w-0">
               <div className="rounded-lg shadow flex flex-col border h-full bg-white border-gray-200">
                 <div className="px-4 py-2 font-bold flex items-center justify-between bg-blue-50 text-blue-700">
-                  <span>Ngày Công <span className="text-xs font-normal ml-2">{filteredMonths.length} bản ghi</span></span>
+                  <span>{t.monthHoliday.workingDay} <span className="text-xs font-normal ml-2">{filteredMonths.length} {t.monthHoliday.records}</span></span>
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
-                      placeholder="Tìm kiếm..."
+                      placeholder={t.monthHoliday.search}
                       value={searchMonthText}
                       onChange={(e) => setSearchMonthText(e.target.value)}
                       className="w-48 px-2 py-1 border rounded text-xs focus:outline-none focus:ring-1 bg-white border-gray-300 focus:ring-blue-400"
                     />
                     <Button onClick={handleExportMonths} size="sm" className="!bg-green-600 hover:!bg-green-700 !text-white !h-7 !text-xs" disabled={filteredMonths.length === 0 || exportMonthMutation.isPending}>
-                      {exportMonthMutation.isPending ? 'Đang xuất...' : 'Xuất'}
+                      {exportMonthMutation.isPending ? t.monthHoliday.exporting : t.monthHoliday.export}
                     </Button>
                     <Button onClick={() => setShowAddMonthModal(true)} size="sm" className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-7 !text-xs" disabled={!canAdd}>
-                      Thêm
+                      {t.monthHoliday.add}
                     </Button>
                   </div>
                 </div>
@@ -196,7 +198,7 @@ export default function MonthHolidayPage() {
                     columnDefs={monthColumns}
                     paginationPageSize={ITEMS_PER_PAGE}
                     showWrapper={false}
-                    emptyMessage="Không có dữ liệu"
+                    emptyMessage={t.monthHoliday.noData}
                   />
                 </div>
               </div>
@@ -206,20 +208,20 @@ export default function MonthHolidayPage() {
             <div className="flex-1 flex flex-col min-w-0">
               <div className="rounded-lg shadow flex flex-col border h-full bg-white border-gray-200">
                 <div className="px-4 py-2 font-bold flex items-center justify-between bg-green-50 text-green-700">
-                  <span>Ngày Lễ <span className="text-xs font-normal ml-2">{filteredHolidays.length} bản ghi</span></span>
+                  <span>{t.monthHoliday.holiday} <span className="text-xs font-normal ml-2">{filteredHolidays.length} {t.monthHoliday.records}</span></span>
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
-                      placeholder="Tìm kiếm..."
+                      placeholder={t.monthHoliday.search}
                       value={searchHolidayText}
                       onChange={(e) => setSearchHolidayText(e.target.value)}
                       className="w-48 px-2 py-1 border rounded text-xs focus:outline-none focus:ring-1 bg-white border-gray-300 focus:ring-green-400"
                     />
                     <Button onClick={handleExportHolidays} size="sm" className="!bg-green-600 hover:!bg-green-700 !text-white !h-7 !text-xs" disabled={filteredHolidays.length === 0 || exportHolidayMutation.isPending}>
-                      {exportHolidayMutation.isPending ? 'Đang xuất...' : 'Xuất'}
+                      {exportHolidayMutation.isPending ? t.monthHoliday.exporting : t.monthHoliday.export}
                     </Button>
                     <Button onClick={() => setShowAddHolidayModal(true)} size="sm" className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-7 !text-xs" disabled={!canAdd}>
-                      Thêm
+                      {t.monthHoliday.add}
                     </Button>
                   </div>
                 </div>
@@ -229,7 +231,7 @@ export default function MonthHolidayPage() {
                     columnDefs={holidayColumns}
                     paginationPageSize={ITEMS_PER_PAGE}
                     showWrapper={false}
-                    emptyMessage="Không có dữ liệu"
+                    emptyMessage={t.monthHoliday.noData}
                   />
                 </div>
               </div>

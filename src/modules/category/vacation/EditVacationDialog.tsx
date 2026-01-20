@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { type Vacation } from './api'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateVacation } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface EditVacationDialogProps {
@@ -14,6 +15,7 @@ interface EditVacationDialogProps {
 }
 
 export default function EditVacationDialog({ open, data, onOpenChange, onSuccess }: EditVacationDialogProps) {
+  const { language, t } = useLanguage()
   const { toast } = useToast()
   const updateVacationMutation = useUpdateVacation()
   const user = useAuthStore((s) => s.user)
@@ -38,7 +40,7 @@ export default function EditVacationDialog({ open, data, onOpenChange, onSuccess
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.vacation_Name.trim()) errors.vacation_Name = 'Tên loại phép không được bỏ trống'
+    if (!formData.vacation_Name.trim()) errors.vacation_Name = t.vacation.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -57,16 +59,16 @@ export default function EditVacationDialog({ open, data, onOpenChange, onSuccess
         },
       })
       toast({
-        title: 'Thành công',
-        description: 'Cập nhật loại phép thành công',
+        title: t.vacation.success,
+        description: t.vacation.updateSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Cập nhật loại phép thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.vacation.updateFailed
       toast({
-        title: 'Lỗi',
+        title: t.vacation.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -77,13 +79,13 @@ export default function EditVacationDialog({ open, data, onOpenChange, onSuccess
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Sửa Loại Phép</DialogTitle>
-          <DialogDescription className="sr-only">Sửa thông tin loại phép</DialogDescription>
+          <DialogTitle className="text-base font-bold">{t.vacation.edit} {t.vacation.title}</DialogTitle>
+          <DialogDescription className="sr-only">Edit vacation</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">ID Loại Phép</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.vacation.code}</label>
             <input
               type="text"
               value={formData.vacation_ID}
@@ -92,11 +94,11 @@ export default function EditVacationDialog({ open, data, onOpenChange, onSuccess
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Loại Phép <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.vacation.name} <span className="text-red-500">*</span></label>
             <input
               ref={vacationNameInputRef}
               type="text"
-              placeholder="Tên loại phép"
+              placeholder={t.vacation.name}
               value={formData.vacation_Name}
               onChange={(e) => {
                 setFormData({ ...formData, vacation_Name: e.target.value })
@@ -131,10 +133,10 @@ export default function EditVacationDialog({ open, data, onOpenChange, onSuccess
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ghi Chú</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.vacation.remark}</label>
             <input
               type="text"
-              placeholder="Ghi chú"
+              placeholder={t.vacation.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
               className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
@@ -146,10 +148,10 @@ export default function EditVacationDialog({ open, data, onOpenChange, onSuccess
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.vacation.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={updateVacationMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updateVacationMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updateVacationMutation.isPending ? t.vacation.updating : t.vacation.update}
           </Button>
         </DialogFooter>
       </DialogContent>

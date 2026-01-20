@@ -61,16 +61,27 @@ ToastAction.displayName = ToastPrimitives.Action.displayName
 const ToastClose = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Close>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Close>
->(({ className, ...props }, ref) => (
-  <ToastPrimitives.Close
-    ref={ref}
-    className="absolute right-1.5 top-1.5 rounded-md p-0.5 text-foreground/50 opacity-100 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2"
-    toast-close=""
-    {...props}
-  >
-    <X className="h-3.5 w-3.5" />
-  </ToastPrimitives.Close>
-))
+>(({ className, ...props }, ref) => {
+  const getCloseLabel = () => {
+    if (typeof window !== 'undefined') {
+      const lang = localStorage.getItem('language') || 'vi'
+      return lang === 'vi' ? 'Đóng' : 'Close'
+    }
+    return 'Close'
+  }
+  
+  return (
+    <ToastPrimitives.Close
+      ref={ref}
+      className="absolute right-1.5 top-1.5 rounded-md p-0.5 text-foreground/50 opacity-100 transition-opacity hover:text-foreground focus:opacity-100 focus:outline-none focus:ring-2"
+      toast-close=""
+      aria-label={getCloseLabel()}
+      {...props}
+    >
+      <X className="h-3.5 w-3.5" />
+    </ToastPrimitives.Close>
+  )
+})
 ToastClose.displayName = ToastPrimitives.Close.displayName
 
 const ToastTitle = React.forwardRef<

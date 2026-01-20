@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useNations, useExportNationsExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddNationDialog from './AddNationDialog'
 import EditNationDialog from './EditNationDialog'
@@ -16,6 +17,7 @@ const ITEMS_PER_PAGE = 50
 
 export default function NationPage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: nations = [], isLoading, refetch } = useNations()
   const exportMutation = useExportNationsExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-DT')
@@ -50,8 +52,8 @@ export default function NationPage() {
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.nation.error,
+        description: t.nation.noData,
         variant: 'destructive',
       })
       return
@@ -65,14 +67,14 @@ export default function NationPage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.nation.success,
+        description: t.nation.exportSuccess,
         variant: 'success',
       })
     } catch (err) {
       toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
+        title: t.nation.error,
+        description: t.nation.exportFailed,
         variant: 'destructive',
       })
     }
@@ -85,7 +87,7 @@ export default function NationPage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.nation.actions}</span>
     </div>
   )
 
@@ -107,10 +109,10 @@ export default function NationPage() {
         </div>
       ),
     },
-    { field: 'state_Name', headerName: 'Quốc Gia', width: 150, pinned: 'left', filter: true },
-    { field: 'nation_Serial_Key', headerName: 'Mã Dân Tộc', width: 150, pinned: 'left', filter: true },
-    { field: 'nation_Name', headerName: 'Tên Dân Tộc', width: 250, pinned: 'left', filter: true },
-  ], [canEdit, canDelete])
+    { field: 'state_Name', headerName: t.nation.state, width: 150, pinned: 'left', filter: true },
+    { field: 'nation_Serial_Key', headerName: t.nation.code, width: 150, pinned: 'left', filter: true },
+    { field: 'nation_Name', headerName: t.nation.nationName, width: 250, pinned: 'left', filter: true },
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -120,7 +122,7 @@ export default function NationPage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo quốc gia, mã, tên dân tộc..."
+              placeholder={t.nation.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -134,7 +136,7 @@ export default function NationPage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.nation.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -143,7 +145,7 @@ Thêm
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.nation.exporting : t.nation.export}
             </Button>
           </div>
         </div>
@@ -151,7 +153,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.nation.loading}</p>
             </div>
           </div>
         ) : (

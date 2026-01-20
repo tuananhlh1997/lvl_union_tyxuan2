@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateFactorInjury } from './factorInjuryHooks'
 import { useAuthStore } from '@/modules/auth/authStore'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface EditFactorInjuryDialogProps {
   open: boolean
@@ -14,6 +15,7 @@ interface EditFactorInjuryDialogProps {
 }
 
 export default function EditFactorInjuryDialog({ open, data, onOpenChange, onSuccess }: EditFactorInjuryDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const updateMutation = useUpdateFactorInjury()
   const user = useAuthStore((s) => s.user)
@@ -34,7 +36,7 @@ export default function EditFactorInjuryDialog({ open, data, onOpenChange, onSuc
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.factors_Contributing_Injury_Name) errors.factors_Contributing_Injury_Name = 'Tên yếu tố không được bỏ trống'
+    if (!formData.factors_Contributing_Injury_Name) errors.factors_Contributing_Injury_Name = t.causesAccident.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -43,12 +45,12 @@ export default function EditFactorInjuryDialog({ open, data, onOpenChange, onSuc
     if (!validateForm()) return
     try {
       await updateMutation.mutateAsync({ id: formData.factors_Contributing_Injury_ID, data: { ...formData, user_ID: user?.user_ID || '' } })
-      toast({ title: 'Thành công', description: 'Cập nhật yếu tố thiết bị thành công', variant: 'success' })
+      toast({ title: t.causesAccident.success, description: t.causesAccident.updateSuccess, variant: 'success' })
       onSuccess()
       onOpenChange(false)
     } catch (err) {
       const errorMsg = (err as any)?.response?.data?.messageVi || 'Cập nhật yếu tố thiết bị thất bại'
-      toast({ title: 'Lỗi', description: errorMsg, variant: 'destructive' })
+      toast({ title: t.causesAccident.error, description: errorMsg, variant: 'destructive' })
     }
   }
 
@@ -56,7 +58,7 @@ export default function EditFactorInjuryDialog({ open, data, onOpenChange, onSuc
     <Dialog open={open}>
       <DialogContent className="sm:max-w-md p-3" onEscapeKeyDown={() => onOpenChange(false)}>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Sửa Yếu Tố Thiết Bị</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.causesAccident.edit} {t.causesAccident.title}</DialogTitle>
         </DialogHeader>
         <div className="space-y-2">
           <div>
@@ -69,7 +71,7 @@ export default function EditFactorInjuryDialog({ open, data, onOpenChange, onSuc
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Yếu Tố <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.causesAccident.name}<span className="text-red-500">*</span></label>
             <input
               type="text"
               placeholder="Tên yếu tố"
@@ -80,7 +82,7 @@ export default function EditFactorInjuryDialog({ open, data, onOpenChange, onSuc
             {fieldErrors.factors_Contributing_Injury_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.factors_Contributing_Injury_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ghi Chú</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.causesAccident.remark}</label>
             <input
               type="text"
               placeholder="Ghi chú"
@@ -91,9 +93,9 @@ export default function EditFactorInjuryDialog({ open, data, onOpenChange, onSuc
           </div>
         </div>
         <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-8 !text-xs">Hủy</Button>
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-8 !text-xs">{t.causesAccident.cancel}</Button>
           <Button size="sm" onClick={handleSubmit} disabled={updateMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updateMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updateMutation.isPending ? t.causesAccident.updating : t.causesAccident.update}
           </Button>
         </DialogFooter>
       </DialogContent>

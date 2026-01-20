@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateHoliday } from './hooks'
 import { useAuthStore } from '@/modules/auth/authStore'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface AddHolidayDialogProps {
   open: boolean
@@ -12,6 +13,7 @@ interface AddHolidayDialogProps {
 }
 
 export default function AddHolidayDialog({ open, onOpenChange, onSuccess }: AddHolidayDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const createMutation = useCreateHoliday()
   const user = useAuthStore((s) => s.user)
@@ -30,8 +32,8 @@ export default function AddHolidayDialog({ open, onOpenChange, onSuccess }: AddH
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.holiday_Day) errors.holiday_Day = 'Ngày lễ không được bỏ trống'
-    if (!formData.holiday_Name.trim()) errors.holiday_Name = 'Tên ngày lễ không được bỏ trống'
+    if (!formData.holiday_Day) errors.holiday_Day = t.monthHoliday.nameRequired
+    if (!formData.holiday_Name.trim()) errors.holiday_Name = t.monthHoliday.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -46,8 +48,8 @@ export default function AddHolidayDialog({ open, onOpenChange, onSuccess }: AddH
         user_Serial_Key: user?.user_ID || 'admin',
       })
       toast({
-        title: 'Thành công',
-        description: 'Thêm ngày lễ thành công',
+        title: t.monthHoliday.success,
+        description: t.monthHoliday.addSuccess,
         variant: 'success',
       })
       onOpenChange(false)
@@ -55,9 +57,9 @@ export default function AddHolidayDialog({ open, onOpenChange, onSuccess }: AddH
       setFormData({ holiday_Day: '', holiday_Name: '', remark: '' })
       setFieldErrors({})
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm ngày lễ thất bại'
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.monthHoliday.addFailed
       toast({
-        title: 'Lỗi',
+        title: t.monthHoliday.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -67,13 +69,14 @@ export default function AddHolidayDialog({ open, onOpenChange, onSuccess }: AddH
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-4">
+        <DialogDescription className="sr-only">Add holiday dialog</DialogDescription>
         <DialogHeader className="pb-2">
-          <DialogTitle className="text-lg font-bold">Thêm Ngày Lễ</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.monthHoliday.add} {t.monthHoliday.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2.5">
           <div>
-            <label className="text-sm font-medium block mb-1.5 text-gray-700">Ngày Lễ <span className="text-red-500">*</span></label>
+            <label className="text-sm font-medium block mb-1.5 text-gray-700">{t.monthHoliday.day} <span className="text-red-500">*</span></label>
             <input
               ref={holidayDayInputRef}
               type="date"
@@ -91,10 +94,10 @@ export default function AddHolidayDialog({ open, onOpenChange, onSuccess }: AddH
             {fieldErrors.holiday_Day && <p className="text-red-500 text-xs mt-1">{fieldErrors.holiday_Day}</p>}
           </div>
           <div>
-            <label className="text-sm font-medium block mb-1.5 text-gray-700">Tên Ngày Lễ <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.monthHoliday.name}<span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="TẾT DƯƠNG LỊCH"
+              placeholder={t.monthHoliday.name}
               value={formData.holiday_Name}
               onChange={(e) => {
                 setFormData({ ...formData, holiday_Name: e.target.value })
@@ -109,10 +112,10 @@ export default function AddHolidayDialog({ open, onOpenChange, onSuccess }: AddH
             {fieldErrors.holiday_Name && <p className="text-red-500 text-xs mt-1">{fieldErrors.holiday_Name}</p>}
           </div>
           <div>
-            <label className="text-sm font-medium block mb-1.5 text-gray-700">Ghi Chú</label>
+            <label className="text-sm font-medium block mb-1.5 text-gray-700">{t.monthHoliday.remark}</label>
             <input
               type="text"
-              placeholder="Ghi chú"
+              placeholder={t.monthHoliday.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
               className="w-full px-2.5 py-2 border rounded text-sm focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
@@ -124,10 +127,10 @@ export default function AddHolidayDialog({ open, onOpenChange, onSuccess }: AddH
             e.stopPropagation()
             onOpenChange(false)
           }}>
-            Hủy
+            {t.monthHoliday.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white">
-            {createMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createMutation.isPending ? t.monthHoliday.adding : t.monthHoliday.add}
           </Button>
         </DialogFooter>
       </DialogContent>

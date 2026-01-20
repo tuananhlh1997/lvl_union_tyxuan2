@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteContractType } from './hooks'
 import type { ContractType } from './api'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface DeleteContractTypeDialogProps {
   open: boolean
@@ -12,6 +13,7 @@ interface DeleteContractTypeDialogProps {
 }
 
 export default function DeleteContractTypeDialog({ open, onOpenChange, onSuccess, data }: DeleteContractTypeDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteContractType()
 
@@ -20,16 +22,16 @@ export default function DeleteContractTypeDialog({ open, onOpenChange, onSuccess
     try {
       await deleteMutation.mutateAsync(data.contract_Serial_Key)
       toast({
-        title: 'Thành công',
-        description: 'Xóa loại hợp đồng thành công',
+        title: t.contractType.success,
+        description: t.contractType.deleteSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
-    } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa loại hợp đồng thất bại'
+    } catch (err: any) {
+      const errorMsg = (err?.response?.data?.messageVi || err?.response?.data?.message || t.contractType.deleteFailed)
       toast({
-        title: 'Lỗi',
+        title: t.contractType.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -40,17 +42,17 @@ export default function DeleteContractTypeDialog({ open, onOpenChange, onSuccess
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Xác nhận xóa</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.contractType.confirmDelete}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-gray-700">
-          Bạn có chắc chắn muốn xóa loại hợp đồng <strong>{data?.contract_Name}</strong>?
+          {t.contractType.deleteMessage} <strong>{data?.contract_Name}</strong>?
         </p>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            Hủy
+            {t.contractType.cancel}
           </Button>
           <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.contractType.deleting : t.contractType.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

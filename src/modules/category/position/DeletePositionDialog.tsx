@@ -1,8 +1,9 @@
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeletePosition } from './hooks'
 import type { Position } from './api'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface DeletePositionDialogProps {
   open: boolean
@@ -12,6 +13,7 @@ interface DeletePositionDialogProps {
 }
 
 export default function DeletePositionDialog({ open, onOpenChange, onSuccess, data }: DeletePositionDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeletePosition()
 
@@ -20,16 +22,16 @@ export default function DeletePositionDialog({ open, onOpenChange, onSuccess, da
     try {
       await deleteMutation.mutateAsync(data.position_ID)
       toast({
-        title: 'Thành công',
-        description: 'Xóa chức vụ thành công',
+        title: t.position.success,
+        description: t.position.deleteSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa chức vụ thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.position.deleteFailed
       toast({
-        title: 'Lỗi',
+        title: t.position.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -39,18 +41,19 @@ export default function DeletePositionDialog({ open, onOpenChange, onSuccess, da
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
+        <DialogDescription className="sr-only">Delete position confirmation dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Xác nhận xóa</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.position.confirmDelete}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-gray-700">
-          Bạn có chắc chắn muốn xóa chức vụ <strong>{data?.position_Name}</strong>?
+          {t.position.deleteMessage} <strong>{data?.position_Name}</strong>?
         </p>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            Hủy
+            {t.position.cancel}
           </Button>
           <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.position.deleting : t.position.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

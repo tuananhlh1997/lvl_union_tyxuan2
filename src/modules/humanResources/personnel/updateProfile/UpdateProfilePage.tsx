@@ -50,7 +50,10 @@ export default function UpdateProfilePage() {
   const [exportType, setExportType] = useState<'all' | 'quit' | 'work'>('all')
   const [exportZone, setExportZone] = useState<string>('B')
   const [showExportDialog, setShowExportDialog] = useState(false)
-  const [filteredData, setFilteredData] = useState<DataPerson[]>([])
+  const [filteredData, setFilteredData] = useState<DataPerson[]>(() => {
+    const cached = sessionStorage.getItem('updateProfile_filteredData')
+    return cached ? JSON.parse(cached) : []
+  })
   const [showAddModal, setShowAddModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -67,16 +70,21 @@ export default function UpdateProfilePage() {
         }).then(result => {
           if (result && Array.isArray(result) && result.length > 0) {
             setFilteredData(result)
+            sessionStorage.setItem('updateProfile_filteredData', JSON.stringify(result))
           } else if (result) {
             setFilteredData([result])
+            sessionStorage.setItem('updateProfile_filteredData', JSON.stringify([result]))
           } else {
             setFilteredData(allDataPersons)
+            sessionStorage.setItem('updateProfile_filteredData', JSON.stringify(allDataPersons))
           }
         }).catch(() => {
           setFilteredData(allDataPersons)
+          sessionStorage.setItem('updateProfile_filteredData', JSON.stringify(allDataPersons))
         })
       } else {
         setFilteredData(allDataPersons)
+        sessionStorage.setItem('updateProfile_filteredData', JSON.stringify(allDataPersons))
       }
     }
   }, [allDataPersons])
@@ -126,6 +134,7 @@ export default function UpdateProfilePage() {
 useEffect(() => {
     if (!searchText.trim() && allDataPersons.length > 0) {
       setFilteredData(allDataPersons)
+      sessionStorage.setItem('updateProfile_filteredData', JSON.stringify(allDataPersons))
     }
   }, [searchText, allDataPersons])
 
@@ -172,10 +181,13 @@ useEffect(() => {
       setHasSearched('true')
       if (result && Array.isArray(result) && result.length > 0) {
         setFilteredData(result)
+        sessionStorage.setItem('updateProfile_filteredData', JSON.stringify(result))
       } else if (result) {
         setFilteredData([result])
+        sessionStorage.setItem('updateProfile_filteredData', JSON.stringify([result]))
       } else {
         setFilteredData([])
+        sessionStorage.setItem('updateProfile_filteredData', JSON.stringify([]))
         toast({
           title: 'Thông báo',
           description: 'Không tìm thấy nhân viên',
@@ -195,6 +207,7 @@ useEffect(() => {
     setSearchText('')
     setHasSearched('false')
     setFilteredData(allDataPersons)
+    sessionStorage.setItem('updateProfile_filteredData', JSON.stringify(allDataPersons))
   }
   const handleExportExcel = async () => {
     setShowExportDialog(false)

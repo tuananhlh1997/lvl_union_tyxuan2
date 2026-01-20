@@ -2,6 +2,7 @@ import { useTabStore } from './tab-store'
 import { X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useState, useCallback, useMemo } from 'react'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 const SESSION_STORAGE_KEYS: Record<string, string[]> = {
   'DM-LHD': ['contractType_searchText'],
@@ -34,7 +35,8 @@ const SESSION_STORAGE_KEYS: Record<string, string[]> = {
     'statistics_detailed',
     'statistics_type',
     'statistics_factory'
-  ]
+  ],
+  'NS-NS-TD': ['recruitment_fromDate', 'recruitment_toDate', 'recruitment_activeTab']
 }
 
 const clearTabStorage = (tabId: string) => {
@@ -43,11 +45,21 @@ const clearTabStorage = (tabId: string) => {
 }
 
 export default function TabBar() {
+  const { t } = useLanguage()
   const { tabs, activeTabId, removeTab, setActiveTab } = useTabStore()
   const navigate = useNavigate()
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; tabId?: string } | null>(null)
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null)
   const [dragOverTabId, setDragOverTabId] = useState<string | null>(null)
+
+  const getTranslation = (key: string) => {
+    const keys = key.split('.')
+    let value: any = t
+    for (const k of keys) {
+      value = value?.[k]
+    }
+    return value || key
+  }
 
   const handleDragStart = useCallback((e: React.DragEvent, tabId: string) => {
     setDraggedTabId(tabId)
@@ -141,16 +153,16 @@ export default function TabBar() {
 
   const contextMenuOptions = useMemo(() => {
     if (!contextMenu?.tabId) {
-      return [{ label: 'Đóng tất cả tab', action: handleCloseAllTabs, disabled: false }]
+      return [{ label: getTranslation('home.closeAllTabs'), action: handleCloseAllTabs, disabled: false }]
     }
     const tabIndex = tabs.findIndex(t => t.id === contextMenu.tabId)
     return [
-      { label: 'Đóng tab', action: () => handleRemoveTab(contextMenu.tabId!), disabled: false },
-      { label: 'Đóng các tab khác', action: () => handleCloseOtherTabs(contextMenu.tabId!), disabled: tabs.length === 1 },
-      { label: 'Đóng tab bên phải', action: () => handleCloseTabsToRight(contextMenu.tabId!), disabled: tabIndex === tabs.length - 1 },
-      { label: 'Đóng tất cả tab', action: handleCloseAllTabs, disabled: false }
+      { label: getTranslation('home.closeTab'), action: () => handleRemoveTab(contextMenu.tabId!), disabled: false },
+      { label: getTranslation('home.closeOtherTabs'), action: () => handleCloseOtherTabs(contextMenu.tabId!), disabled: tabs.length === 1 },
+      { label: getTranslation('home.closeTabsToRight'), action: () => handleCloseTabsToRight(contextMenu.tabId!), disabled: tabIndex === tabs.length - 1 },
+      { label: getTranslation('home.closeAllTabs'), action: handleCloseAllTabs, disabled: false }
     ]
-  }, [contextMenu, tabs, handleRemoveTab, handleCloseOtherTabs, handleCloseTabsToRight, handleCloseAllTabs])
+  }, [contextMenu, tabs, handleRemoveTab, handleCloseOtherTabs, handleCloseTabsToRight, handleCloseAllTabs, getTranslation])
 
   if (tabs.length === 0) return null
 

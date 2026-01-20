@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { type UpdateUserData, type User } from './api'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ interface EditUserDialogProps {
 }
 
 export default function EditUserDialog({ open, user, onOpenChange }: EditUserDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const { data: roles = [] } = useRoles()
   const updateMutation = useUpdateUser()
@@ -30,6 +32,15 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
     roles: '',
   })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  const getTranslation = (key: string) => {
+    const keys = key.split('.')
+    let value: any = t
+    for (const k of keys) {
+      value = value?.[k]
+    }
+    return value || key
+  }
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme')
@@ -53,7 +64,7 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.fullName.trim()) errors.fullName = 'Họ và tên không được bỏ trống'
+    if (!formData.fullName.trim()) errors.fullName = getTranslation('user.fullName') + ' ' + getTranslation('user.error')
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -66,16 +77,16 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
         data: formData,
       })
       toast({
-        title: 'Thành công',
-        description: res.data?.messageVi || 'Cập nhật người dùng thành công',
+        title: getTranslation('user.error'),
+        description: res.data?.messageVi || getTranslation('user.edit'),
         variant: 'success',
       })
       onOpenChange(false)
       setFieldErrors({})
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : 'Cập nhật người dùng thất bại')
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : getTranslation('user.error'))
       toast({
-        title: 'Lỗi',
+        title: getTranslation('user.error'),
         description: errorMsg,
         variant: 'destructive',
       })
@@ -86,12 +97,12 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
     <Dialog open={open}>
       <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)} style={isDark ? { backgroundColor: '#1f2937', borderColor: '#374151' } : {}}>
         <DialogHeader className="pb-1">
-          <DialogTitle style={isDark ? { color: '#ffffff' } : {}} className="text-base font-bold transition-colors duration-300">Sửa Người Dùng</DialogTitle>
+          <DialogTitle style={isDark ? { color: '#ffffff' } : {}} className="text-base font-bold transition-colors duration-300">{getTranslation('user.edit')}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Mã Người Dùng</label>
+            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.userCode')}</label>
             <input
               type="text"
               disabled
@@ -100,10 +111,10 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
             />
           </div>
           <div>
-            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Họ Và Tên <span className="text-red-500">*</span></label>
+            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.fullName')} <span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Họ và tên"
+              placeholder={getTranslation('user.fullName')}
               value={formData.fullName}
               onChange={(e) => {
                 setFormData({ ...formData, fullName: e.target.value })
@@ -118,12 +129,12 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
             {fieldErrors.fullName && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.fullName}</p>}
           </div>
           <div>
-            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Vai Trò</label>
+            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.roles')}</label>
             <Combobox
               options={roles.map((role) => ({ value: role.role_ID, label: role.role_Name }))}
               value={formData.roles}
               onValueChange={(value) => setFormData({ ...formData, roles: value })}
-              placeholder="Chọn vai trò..."
+              placeholder={getTranslation('user.roles')}
               isDark={isDark}
               compact={true}
             />
@@ -137,7 +148,7 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
               className={`w-4 h-4 rounded ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-300'} border`}
             />
             <label htmlFor="is_admin" className={`text-xs font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-              Quản Trị Viên
+              {getTranslation('user.isAdmin')}
             </label>
           </div>
         </div>
@@ -146,10 +157,10 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {getTranslation('user.cancel')}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={updateMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updateMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updateMutation.isPending ? getTranslation('user.loading') : getTranslation('user.edit')}
           </Button>
         </DialogFooter>
       </DialogContent>

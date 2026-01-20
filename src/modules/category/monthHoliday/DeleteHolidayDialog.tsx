@@ -1,8 +1,9 @@
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteHoliday } from './hooks'
 import type { Holiday } from './api'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface DeleteHolidayDialogProps {
   open: boolean
@@ -12,6 +13,7 @@ interface DeleteHolidayDialogProps {
 }
 
 export default function DeleteHolidayDialog({ open, onOpenChange, onSuccess, data }: DeleteHolidayDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteHoliday()
 
@@ -20,16 +22,16 @@ export default function DeleteHolidayDialog({ open, onOpenChange, onSuccess, dat
     try {
       await deleteMutation.mutateAsync(data.holiday_Day)
       toast({
-        title: 'Thành công',
-        description: 'Xóa ngày lễ thành công',
+        title: t.monthHoliday.success,
+        description: t.monthHoliday.deleteSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa ngày lễ thất bại'
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.monthHoliday.deleteFailed
       toast({
-        title: 'Lỗi',
+        title: t.monthHoliday.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -39,18 +41,19 @@ export default function DeleteHolidayDialog({ open, onOpenChange, onSuccess, dat
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
+        <DialogDescription className="sr-only">Delete holiday confirmation dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Xác nhận xóa</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.monthHoliday.confirmDelete}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-gray-700">
-          Bạn có chắc chắn muốn xóa ngày lễ <strong>{data?.holiday_Name}</strong>?
+          {t.monthHoliday.deleteMessage} <strong>{data?.holiday_Name}</strong>?
         </p>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            Hủy
+            {t.monthHoliday.cancel}
           </Button>
           <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.monthHoliday.deleting : t.monthHoliday.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

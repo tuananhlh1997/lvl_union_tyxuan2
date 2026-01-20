@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useForeignLanguages, useExportForeignLanguagesExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddForeignLanguageDialog from './AddForeignLanguageDialog'
 import EditForeignLanguageDialog from './EditForeignLanguageDialog'
@@ -16,6 +17,7 @@ const ITEMS_PER_PAGE = 50
 
 export default function ForeignLanguagePage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: foreignLanguages = [], isLoading, refetch } = useForeignLanguages()
   const exportMutation = useExportForeignLanguagesExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-NN')
@@ -49,8 +51,8 @@ export default function ForeignLanguagePage() {
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.foreignLanguage.error,
+        description: t.foreignLanguage.noData,
         variant: 'destructive',
       })
       return
@@ -64,14 +66,14 @@ export default function ForeignLanguagePage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.foreignLanguage.success,
+        description: t.foreignLanguage.exportSuccess,
         variant: 'success',
       })
     } catch (err) {
       toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
+        title: t.foreignLanguage.error,
+        description: t.foreignLanguage.exportFailed,
         variant: 'destructive',
       })
     }
@@ -84,7 +86,7 @@ export default function ForeignLanguagePage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.foreignLanguage.actions}</span>
     </div>
   )
 
@@ -106,10 +108,10 @@ export default function ForeignLanguagePage() {
         </div>
       ),
     },
-    { field: 'foreign_Language_ID', headerName: 'Mã Ngoại Ngữ', width: 150, pinned: 'left', filter: true },
-    { field: 'foreign_Language_Name', headerName: 'Tên Ngoại Ngữ', width: 250, pinned: 'left', filter: true },
-    { field: 'remark', headerName: 'Ghi Chú', width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
-  ], [canEdit, canDelete])
+    { field: 'foreign_Language_ID', headerName: t.foreignLanguage.languageCode, width: 150, pinned: 'left', filter: true },
+    { field: 'foreign_Language_Name', headerName: t.foreignLanguage.languageName, width: 250, pinned: 'left', filter: true },
+    { field: 'remark', headerName: t.foreignLanguage.remark, width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -119,7 +121,7 @@ export default function ForeignLanguagePage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo mã, tên ngoại ngữ..."
+              placeholder={t.foreignLanguage.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -133,7 +135,7 @@ export default function ForeignLanguagePage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.foreignLanguage.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -142,7 +144,7 @@ Thêm
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.foreignLanguage.exporting : t.foreignLanguage.export}
             </Button>
           </div>
         </div>
@@ -150,7 +152,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.foreignLanguage.loading}</p>
             </div>
           </div>
         ) : (

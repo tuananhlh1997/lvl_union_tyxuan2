@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useRatings, useExportRatingsExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddRatingDialog from './AddRatingDialog'
 import EditRatingDialog from './EditRatingDialog'
@@ -16,6 +17,7 @@ const ITEMS_PER_PAGE = 50
 
 export default function RatingPage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: ratings = [], isLoading, refetch } = useRatings()
   const exportMutation = useExportRatingsExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-LBB')
@@ -48,7 +50,7 @@ export default function RatingPage() {
 
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
-      toast({ title: 'Lỗi', description: 'Không có dữ liệu để xuất', variant: 'destructive' })
+      toast({ title: t.rating.error, description: t.rating.noData, variant: 'destructive' })
       return
     }
     try {
@@ -58,9 +60,9 @@ export default function RatingPage() {
         rating_Name: rating.rating_Name,
       }))
       await exportMutation.mutateAsync(exportData)
-      toast({ title: 'Thành công', description: 'Xuất Excel thành công', variant: 'success' })
+      toast({ title: t.rating.success, description: t.rating.exportSuccess, variant: 'success' })
     } catch {
-      toast({ title: 'Lỗi', description: 'Xuất Excel thất bại', variant: 'destructive' })
+      toast({ title: t.rating.error, description: t.rating.exportFailed, variant: 'destructive' })
     }
   }
 
@@ -71,7 +73,7 @@ export default function RatingPage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.rating.actions}</span>
     </div>
   )
 
@@ -93,9 +95,9 @@ export default function RatingPage() {
         </div>
       ),
     },
-    { field: 'rating_ID', headerName: 'Mã Loại Bình Bầu', width: 150, pinned: 'left', filter: true },
-    { field: 'rating_Name', headerName: 'Tên Loại Bình Bầu', width: 250, pinned: 'left', filter: true },
-  ], [canEdit, canDelete])
+    { field: 'rating_ID', headerName: t.rating.ratingCode, width: 150, pinned: 'left', filter: true },
+    { field: 'rating_Name', headerName: t.rating.ratingName, width: 250, pinned: 'left', filter: true },
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -105,7 +107,7 @@ export default function RatingPage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo mã, tên loại bình bầu..."
+              placeholder={t.rating.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -114,11 +116,11 @@ export default function RatingPage() {
           <div className="flex gap-1.5">
             <Button onClick={() => setShowAddModal(true)} size="sm" className="!px-2 !py-1 !h-8 !text-xs !bg-blue-600 hover:!bg-blue-700 !text-white" disabled={!canAdd}>
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.rating.add}
             </Button>
             <Button onClick={handleExportExcel} size="sm" className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white" disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}>
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.rating.exporting : t.rating.export}
             </Button>
           </div>
         </div>
@@ -126,7 +128,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.rating.loading}</p>
             </div>
           </div>
         ) : (

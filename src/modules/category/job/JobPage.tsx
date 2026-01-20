@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useJobs, useExportJobsExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddJobDialog from './AddJobDialog'
 import EditJobDialog from './EditJobDialog'
@@ -16,6 +17,7 @@ const ITEMS_PER_PAGE = 50
 
 export default function JobPage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: jobs = [], isLoading, refetch } = useJobs()
   const exportMutation = useExportJobsExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-CV')
@@ -49,8 +51,8 @@ export default function JobPage() {
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.job.error,
+        description: t.job.noData,
         variant: 'destructive',
       })
       return
@@ -64,14 +66,14 @@ export default function JobPage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.job.success,
+        description: t.job.exportSuccess,
         variant: 'success',
       })
     } catch (err) {
       toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
+        title: t.job.error,
+        description: t.job.exportFailed,
         variant: 'destructive',
       })
     }
@@ -84,7 +86,7 @@ export default function JobPage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.job.actions}</span>
     </div>
   )
 
@@ -106,12 +108,12 @@ export default function JobPage() {
         </div>
       ),
     },
-    { field: 'job_Serial_Key', headerName: 'Mã Công Việc', width: 150, pinned: 'left', filter: true },
-    { field: 'job_Name', headerName: 'Tên Công Việc', width: 250, pinned: 'left', filter: true },
-    { field: 'remark', headerName: 'Ghi Chú', width: 200, filter: true },
+    { field: 'job_Serial_Key', headerName: t.job.jobCode, width: 150, pinned: 'left', filter: true },
+    { field: 'job_Name', headerName: t.job.jobName, width: 250, pinned: 'left', filter: true },
+    { field: 'remark', headerName: t.job.remark, width: 200, filter: true },
     { 
       field: 'job_Toxic', 
-      headerName: 'Độc Hại', 
+      headerName: t.job.toxic, 
       width: 100, 
       cellClass: 'ag-center-aligned', 
       headerClass: 'ag-center-aligned',
@@ -129,7 +131,7 @@ export default function JobPage() {
     },
     { 
       field: 'job_status', 
-      headerName: 'Trực Tiếp', 
+      headerName: t.job.direct, 
       width: 100, 
       cellClass: 'ag-center-aligned', 
       headerClass: 'ag-center-aligned',
@@ -147,7 +149,7 @@ export default function JobPage() {
     },
     { 
       field: 'indirect', 
-      headerName: 'Gián Tiếp', 
+      headerName: t.job.indirect, 
       width: 100, 
       cellClass: 'ag-center-aligned', 
       headerClass: 'ag-center-aligned',
@@ -165,7 +167,7 @@ export default function JobPage() {
     },
     { 
       field: 'job_Hide', 
-      headerName: 'Không Sử Dụng', 
+      headerName: t.job.notUsed, 
       width: 130, 
       cellClass: 'ag-center-aligned', 
       headerClass: 'ag-center-aligned',
@@ -181,7 +183,7 @@ export default function JobPage() {
         </div>
       ),
     },
-  ], [canEdit, canDelete])
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -191,7 +193,7 @@ export default function JobPage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo mã, tên công việc..."
+              placeholder={t.job.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -205,7 +207,7 @@ export default function JobPage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.job.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -214,7 +216,7 @@ Thêm
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.job.exporting : t.job.export}
             </Button>
           </div>
         </div>
@@ -222,7 +224,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.job.loading}</p>
             </div>
           </div>
         ) : (

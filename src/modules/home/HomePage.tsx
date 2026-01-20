@@ -12,6 +12,7 @@ import ChatBot from './ChatBot'
 import { useAuthStore } from '../auth/authStore'
 import logoImage from '@/assets/images/lvllogo.png'
 import { APP_VERSION } from '@/config/appVersion'
+import { ConnectionMonitor } from '@/shared/ConnectionMonitor'
 
 const getIconComponent = (iconName: string) => {
   if (!iconName) return null
@@ -145,16 +146,26 @@ export default function HomePage() {
     return parts.length >= 2 ? parts.slice(-2).join(' ') : user.fullName
   }
 
+  const getTranslation = (key: string) => {
+    const keys = key.split('.')
+    let value: any = t
+    for (const k of keys) {
+      value = value?.[k]
+    }
+    return value || key
+  }
+
   const getCurrentTime = () => {
     const now = new Date()
     const hours = now.getHours()
-    if (hours < 12) return 'Chào buổi sáng'
-    if (hours < 18) return 'Chào buổi chiều'
-    return 'Chào buổi tối'
+    if (hours < 12) return getTranslation('home.greetingMorning')
+    if (hours < 18) return getTranslation('home.greetingAfternoon')
+    return getTranslation('home.greetingEvening')
   }
 
   return (
     <div className="h-screen flex flex-col bg-white">
+      <ConnectionMonitor />
       <style>{`
         @keyframes fadeIn {
           from {
@@ -194,7 +205,7 @@ export default function HomePage() {
             <button
               onClick={() => setShowChatBot(!showChatBot)}
               className="relative p-1.5 rounded-md transition-colors duration-200 hover:bg-gray-100"
-              title="Trợ lý AI"
+              title={getTranslation('home.aiAssistant')}
             >
               <FiMessageCircle size={16} className="text-gray-600" />
             </button>
@@ -202,7 +213,7 @@ export default function HomePage() {
             {/* Notification Icon */}
             <button
               className="relative p-1.5 rounded-md transition-colors duration-200 hover:bg-gray-100"
-              title="Thông báo"
+              title={getTranslation('home.notification')}
             >
               <FiBell size={16} className="text-gray-600" />
               <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
@@ -267,7 +278,7 @@ export default function HomePage() {
                     <div className="py-0.5">
                       {permissionsLoading ? (
                         <div className="px-2.5 py-1.5 text-[10px] text-center text-gray-500">
-                          Đang tải...
+                          {getTranslation('home.loading')}
                         </div>
                       ) : systemMenuItems.length > 0 ? (
                         <>
@@ -348,7 +359,7 @@ export default function HomePage() {
                     {user?.fullName || 'User'}
                   </h1>
                   <p className="text-gray-500 text-base max-w-md mx-auto leading-relaxed">
-                    Chào mừng bạn quay trở lại với <span className="text-blue-600 font-medium">Hệ thống Quản lý Nhân sự</span>
+                    {getTranslation('home.welcomeMessage')} <span className="text-blue-600 font-medium">{getTranslation('home.systemName')}</span>
                   </p>
                 </div>
               </div>

@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useReligions, useExportReligionsExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddReligionDialog from './AddReligionDialog'
 import EditReligionDialog from './EditReligionDialog'
@@ -16,6 +17,7 @@ const ITEMS_PER_PAGE = 50
 
 export default function ReligionPage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: religions = [], isLoading, refetch } = useReligions()
   const exportMutation = useExportReligionsExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-TG')
@@ -49,8 +51,8 @@ export default function ReligionPage() {
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.religion.error,
+        description: t.religion.noData,
         variant: 'destructive',
       })
       return
@@ -63,14 +65,14 @@ export default function ReligionPage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.religion.success,
+        description: t.religion.exportSuccess,
         variant: 'success',
       })
     } catch (err) {
       toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
+        title: t.religion.error,
+        description: t.religion.exportFailed,
         variant: 'destructive',
       })
     }
@@ -83,7 +85,7 @@ export default function ReligionPage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.religion.actions}</span>
     </div>
   )
 
@@ -105,11 +107,11 @@ export default function ReligionPage() {
         </div>
       ),
     },
-    { field: 'religion_Serial_Key', headerName: 'Mã Tôn Giáo', width: 150, pinned: 'left', filter: true },
-    { field: 'religion_Name', headerName: 'Tên Tôn Giáo', width: 250, pinned: 'left', filter: true },
+    { field: 'religion_Serial_Key', headerName: t.religion.religionCode, width: 150, pinned: 'left', filter: true },
+    { field: 'religion_Name', headerName: t.religion.religionName, width: 250, pinned: 'left', filter: true },
     { 
       field: 'isActive', 
-      headerName: 'Hoạt động', 
+      headerName: t.religion.active, 
       width: 120, 
       cellClass: 'ag-center-aligned', 
       headerClass: 'ag-center-aligned',
@@ -117,7 +119,7 @@ export default function ReligionPage() {
         <input type="checkbox" checked={params.value} disabled className="w-4 h-4 cursor-pointer" />
       ),
     },
-  ], [canEdit, canDelete])
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -127,7 +129,7 @@ export default function ReligionPage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo mã, tên tôn giáo..."
+              placeholder={t.religion.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -141,7 +143,7 @@ export default function ReligionPage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.religion.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -150,7 +152,7 @@ Thêm
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.religion.exporting : t.religion.export}
             </Button>
           </div>
         </div>
@@ -158,7 +160,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.religion.loading}</p>
             </div>
           </div>
         ) : (

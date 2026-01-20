@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { type WebMenu, type CreateMenuData } from './api'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateMenu } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface AddProgramDialogProps {
   open: boolean
@@ -15,6 +16,7 @@ interface AddProgramDialogProps {
 
 export default function AddProgramDialog({ open, onOpenChange, menus, isDark = false, parentMenuId }: AddProgramDialogProps) {
   const { toast } = useToast()
+  const { t } = useLanguage()
   const createMenuMutation = useCreateMenu()
   const [formData, setFormData] = useState<CreateMenuData & { menu_ID: string; menu_Level: number }>(({
     menu_ID: '',
@@ -52,11 +54,11 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
 
   const handleSubmit = async () => {
     if (!formData.menu_ID.trim()) {
-      setError('Vui lòng nhập mã chương trình')
+      setError(t.program.codeRequired)
       return
     }
     if (!formData.menu_Name || !formData.menu_Name_EN) {
-      setError('Vui lòng nhập tên chương trình')
+      setError(t.program.nameRequired)
       return
     }
     if (formData.parent_ID && formData.menu_ID.trim() === formData.parent_ID.trim()) {
@@ -71,8 +73,8 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
       setError(null)
       const res = await createMenuMutation.mutateAsync(formData)
       toast({
-        title: 'Thành công',
-        description: res.data?.messageVi || 'Thêm chương trình thành công',
+        title: t.program.success,
+        description: res.data?.messageVi || t.program.addSuccess,
         variant: 'success',
       })
       onOpenChange(false)
@@ -88,9 +90,9 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
         is_Active: true,
       })
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : 'Thêm chương trình thất bại')
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : t.program.addFailed)
       toast({
-        title: 'Lỗi',
+        title: t.program.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -136,7 +138,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3" style={isDark ? { backgroundColor: '#1f2937', borderColor: '#374151' } : {}} onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader className="pb-1">
-          <DialogTitle style={isDark ? { color: '#ffffff' } : {}} className="text-base font-bold transition-colors duration-300">Thêm Chương Trình</DialogTitle>
+          <DialogTitle style={isDark ? { color: '#ffffff' } : {}} className="text-base font-bold transition-colors duration-300">{t.program.add} {t.program.programName}</DialogTitle>
         </DialogHeader>
         <div className="space-y-2">
           {error && <div className={`p-2 border rounded text-xs transition-colors ${
@@ -145,7 +147,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
           
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Mã Chương Trình *</label>
+              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t.program.programCode} *</label>
               <input
                 type="text"
                 name="menu_ID"
@@ -159,7 +161,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
               />
             </div>
             <div>
-              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Cấp Độ *</label>
+              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t.program.level} *</label>
               <select
                 value={String(formData.menu_Level)}
                 onChange={(e) => handleMenuLevelChange(e.target.value)}
@@ -177,7 +179,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
           </div>
 
           <div>
-            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Tên Chương Trình (VI) *</label>
+            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t.program.programName} (VI) *</label>
             <input
               type="text"
               name="menu_Name"
@@ -192,7 +194,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
           </div>
 
           <div>
-            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Tên Chương Trình (EN) *</label>
+            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t.program.programName} (EN) *</label>
             <input
               type="text"
               name="menu_Name_EN"
@@ -208,7 +210,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Chương Trình Cha</label>
+              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t.program.programName} Cha</label>
               <select
                 name="parent_ID"
                 value={formData.parent_ID || ''}
@@ -227,7 +229,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
               </select>
             </div>
             <div>
-              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Thứ Tự</label>
+              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t.program.sortOrder}</label>
               <input
                 type="number"
                 name="sort_Order"
@@ -244,7 +246,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Đường Dẫn</label>
+              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t.program.path}</label>
               <input
                 type="text"
                 name="path"
@@ -258,7 +260,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
               />
             </div>
             <div>
-              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Icon</label>
+              <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t.program.icon}</label>
               <input
                 type="text"
                 name="icon"
@@ -282,7 +284,7 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
               className={`w-4 h-4 rounded ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-300'} border`}
               disabled={createMenuMutation.isPending}
             />
-            <label className={`text-xs font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Kích hoạt</label>
+            <label className={`text-xs font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{t.program.active}</label>
           </div>
         </div>
         <DialogFooter className="gap-2 pt-2">
@@ -301,10 +303,10 @@ export default function AddProgramDialog({ open, onOpenChange, menus, isDark = f
             setError(null)
             onOpenChange(false)
           }} disabled={createMenuMutation.isPending} className="!h-8 !text-xs">
-            Hủy
+            {t.program.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createMenuMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createMenuMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createMenuMutation.isPending ? t.program.adding : t.program.add}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useStates, useExportStatesExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddStateDialog from './AddStateDialog'
 import EditStateDialog from './EditStateDialog'
@@ -16,6 +17,7 @@ const ITEMS_PER_PAGE = 50
 
 export default function StatePage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: states = [], isLoading, refetch } = useStates()
   const exportMutation = useExportStatesExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-QG')
@@ -49,8 +51,8 @@ export default function StatePage() {
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.state.error,
+        description: t.state.noData,
         variant: 'destructive',
       })
       return
@@ -64,14 +66,14 @@ export default function StatePage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.state.success,
+        description: t.state.exportSuccess,
         variant: 'success',
       })
     } catch (err) {
       toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
+        title: t.state.error,
+        description: t.state.exportFailed,
         variant: 'destructive',
       })
     }
@@ -84,7 +86,7 @@ export default function StatePage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.state.actions}</span>
     </div>
   )
 
@@ -106,10 +108,10 @@ export default function StatePage() {
         </div>
       ),
     },
-    { field: 'state_ID', headerName: 'Mã Quốc Gia', width: 150, pinned: 'left', filter: true },
-    { field: 'state_Name', headerName: 'Tên Quốc Gia', width: 250, pinned: 'left', filter: true },
-    { field: 'remark', headerName: 'Ghi Chú', width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
-  ], [canEdit, canDelete])
+    { field: 'state_ID', headerName: t.state.stateCode, width: 150, pinned: 'left', filter: true },
+    { field: 'state_Name', headerName: t.state.stateName, width: 250, pinned: 'left', filter: true },
+    { field: 'remark', headerName: t.state.remark, width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -119,7 +121,7 @@ export default function StatePage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo mã, tên quốc gia..."
+              placeholder={t.state.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -133,7 +135,7 @@ export default function StatePage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.state.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -142,7 +144,7 @@ Thêm
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.state.exporting : t.state.export}
             </Button>
           </div>
         </div>
@@ -150,7 +152,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.state.loading}</p>
             </div>
           </div>
         ) : (

@@ -6,7 +6,7 @@ export const useEducations = () => {
     queryKey: ['educations'],
     queryFn: async () => {
       const res = await getEducationsApi()
-      return res.data?.data || []
+      return res.data
     },
   })
 }

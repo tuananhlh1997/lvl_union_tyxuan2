@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateContractType, useContractTypes } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface AddContractTypeDialogProps {
@@ -12,6 +13,7 @@ interface AddContractTypeDialogProps {
 }
 
 export default function AddContractTypeDialog({ open, onOpenChange, onSuccess }: AddContractTypeDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const createContractTypeMutation = useCreateContractType()
   const { data: contractTypes = [] } = useContractTypes()
@@ -31,8 +33,8 @@ export default function AddContractTypeDialog({ open, onOpenChange, onSuccess }:
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.contract_Serial_Key.trim()) errors.contract_Serial_Key = 'Mã loại hợp đồng không được bỏ trống'
-    if (!formData.contract_Name.trim()) errors.contract_Name = 'Tên loại hợp đồng không được bỏ trống'
+    if (!formData.contract_Serial_Key.trim()) errors.contract_Serial_Key = t.contractType.codeRequired
+    if (!formData.contract_Name.trim()) errors.contract_Name = t.contractType.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -46,8 +48,8 @@ export default function AddContractTypeDialog({ open, onOpenChange, onSuccess }:
         user_Serial_Key: user?.user_ID || '',
       })
       toast({
-        title: 'Thành công',
-        description: 'Thêm loại hợp đồng thành công',
+        title: t.contractType.success,
+        description: t.contractType.addSuccess,
         variant: 'success',
       })
       onOpenChange(false)
@@ -55,9 +57,9 @@ export default function AddContractTypeDialog({ open, onOpenChange, onSuccess }:
       setFormData({ contract_Serial_Key: '', contract_Name: '' })
       setFieldErrors({})
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm loại hợp đồng thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.contractType.addFailed
       toast({
-        title: 'Lỗi',
+        title: t.contractType.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -68,16 +70,16 @@ export default function AddContractTypeDialog({ open, onOpenChange, onSuccess }:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Thêm Loại Hợp Đồng</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.contractType.add} {t.contractType.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Loại Hợp Đồng <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.contractType.contractTypeCode}<span className="text-red-500">*</span></label>
             <input
               ref={contractTypeIdInputRef}
               type="text"
-              placeholder="Mã loại hợp đồng"
+              placeholder={t.contractType.contractTypeCode}
               value={formData.contract_Serial_Key}
               onChange={(e) => {
                 setFormData({ ...formData, contract_Serial_Key: e.target.value })
@@ -92,10 +94,10 @@ export default function AddContractTypeDialog({ open, onOpenChange, onSuccess }:
             {fieldErrors.contract_Serial_Key && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.contract_Serial_Key}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Loại Hợp Đồng <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.contractType.contractTypeName}<span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Tên loại hợp đồng"
+              placeholder={t.contractType.contractTypeName}
               value={formData.contract_Name}
               onChange={(e) => {
                 setFormData({ ...formData, contract_Name: e.target.value })
@@ -115,10 +117,10 @@ export default function AddContractTypeDialog({ open, onOpenChange, onSuccess }:
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.contractType.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createContractTypeMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createContractTypeMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createContractTypeMutation.isPending ? t.contractType.adding : t.contractType.add}
           </Button>
         </DialogFooter>
       </DialogContent>

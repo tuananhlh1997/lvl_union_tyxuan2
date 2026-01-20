@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateContractType } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface EditContractTypeDialogProps {
@@ -14,6 +15,7 @@ interface EditContractTypeDialogProps {
 }
 
 export default function EditContractTypeDialog({ open, data, onOpenChange, onSuccess }: EditContractTypeDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const updateContractTypeMutation = useUpdateContractType()
   const user = useAuthStore((s) => s.user)
@@ -32,7 +34,7 @@ export default function EditContractTypeDialog({ open, data, onOpenChange, onSuc
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.contract_Name.trim()) errors.contract_Name = 'Tên loại hợp đồng không được bỏ trống'
+    if (!formData.contract_Name.trim()) errors.contract_Name = t.contractType.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -46,16 +48,16 @@ export default function EditContractTypeDialog({ open, data, onOpenChange, onSuc
         user_Serial_Key: user?.user_ID || '',
       })
       toast({
-        title: 'Thành công',
-        description: 'Cập nhật loại hợp đồng thành công',
+        title: t.contractType.success,
+        description: t.contractType.updateSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
-    } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Cập nhật loại hợp đồng thất bại'
+    } catch (err: any) {
+      const errorMsg = (err?.response?.data?.messageVi || err?.response?.data?.message || t.contractType.updateFailed)
       toast({
-        title: 'Lỗi',
+        title: t.contractType.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -66,12 +68,12 @@ export default function EditContractTypeDialog({ open, data, onOpenChange, onSuc
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Sửa Loại Hợp Đồng</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.contractType.edit} {t.contractType.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Loại Hợp Đồng</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.contractType.code}</label>
             <input
               type="text"
               value={formData.contract_Serial_Key}
@@ -80,11 +82,11 @@ export default function EditContractTypeDialog({ open, data, onOpenChange, onSuc
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Loại Hợp Đồng <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.contractType.name} <span className="text-red-500">*</span></label>
             <input
               ref={contractTypeNameInputRef}
               type="text"
-              placeholder="Tên loại hợp đồng"
+              placeholder={t.contractType.name}
               value={formData.contract_Name}
               onChange={(e) => {
                 setFormData({ ...formData, contract_Name: e.target.value })
@@ -104,10 +106,10 @@ export default function EditContractTypeDialog({ open, data, onOpenChange, onSuc
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.contractType.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={updateContractTypeMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updateContractTypeMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updateContractTypeMutation.isPending ? t.contractType.updating : t.contractType.update}
           </Button>
         </DialogFooter>
       </DialogContent>

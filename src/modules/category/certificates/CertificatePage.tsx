@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useCertificates, useExportCertificatesExcel } from './hooks'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import AddCertificateDialog from './AddCertificateDialog'
 import EditCertificateDialog from './EditCertificateDialog'
 import DeleteCertificateDialog from './DeleteCertificateDialog'
@@ -16,7 +17,9 @@ const ITEMS_PER_PAGE = 50
 
 export default function CertificatePage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: certificates = [], isLoading, refetch } = useCertificates()
+  const certificateList = Array.isArray(certificates) ? certificates : certificates?.data || []
   const exportMutation = useExportCertificatesExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-CC')
   const [searchText, setSearchText] = useSessionStorage('certificate_searchText', '')
@@ -32,7 +35,7 @@ export default function CertificatePage() {
   const canDelete = permissions?.can_Delete ?? false
 
   useEffect(() => {
-    const filtered = certificates.filter(item => {
+    const filtered = certificateList.filter(item => {
       const search = searchText.toLowerCase()
       return (
         (item.certificates_ID || '').toLowerCase().includes(search) ||
@@ -40,17 +43,25 @@ export default function CertificatePage() {
       )
     })
     setFilteredData(filtered)
-  }, [searchText, certificates])
+  }, [searchText, certificateList])
 
   const handleRefreshData = async () => {
-    await refetch()
+    const result = await refetch()
+    if (result.data?.message) {
+      const msg = language === 'vi' ? result.data.messageVi : result.data.message
+      toast({
+        title: t.certificates.success,
+        description: msg,
+        variant: 'success',
+      })
+    }
   }
 
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.certificates.error,
+        description: t.certificates.noData,
         variant: 'destructive',
       })
       return
@@ -64,16 +75,19 @@ export default function CertificatePage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.certificates.success,
+        description: t.certificates.exportSuccess,
         variant: 'success',
       })
-    } catch (err) {
-      toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
-        variant: 'destructive',
-      })
+    } catch (err: any) {
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.certificates.exportFailed
+      if (errorMsg) {
+        toast({
+          title: t.certificates.error,
+          description: errorMsg,
+          variant: 'destructive',
+        })
+      }
     }
   }
 
@@ -84,7 +98,7 @@ export default function CertificatePage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.certificates.actions}</span>
     </div>
   )
 
@@ -97,19 +111,19 @@ export default function CertificatePage() {
       headerClass: 'ag-center-aligned',
       cellRenderer: (params: any) => (
         <div className="flex gap-1 justify-center items-center">
-          <button onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }} disabled={!canEdit} className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed" title="Sửa">
+          <button onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }} disabled={!canEdit} className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed" title={t.certificates.edit}>
             <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
           </button>
-          <button onClick={() => handleDelete(params.data)} disabled={!canDelete} className="p-1 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed" title="Xóa">
+          <button onClick={() => handleDelete(params.data)} disabled={!canDelete} className="p-1 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed" title={t.certificates.delete}>
             <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
           </button>
         </div>
       ),
     },
-    { field: 'certificates_ID', headerName: 'Mã Chứng Chỉ', width: 150, pinned: 'left', filter: true },
-    { field: 'certificates_Name', headerName: 'Tên Chứng Chỉ', width: 250, pinned: 'left', filter: true },
-    { field: 'remark', headerName: 'Ghi Chú', width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
-  ], [canEdit, canDelete])
+    { field: 'certificates_ID', headerName: t.certificates.certificateCode, width: 150, pinned: 'left', filter: true },
+    { field: 'certificates_Name', headerName: t.certificates.certificateName, width: 250, pinned: 'left', filter: true },
+    { field: 'remark', headerName: t.certificates.remark, width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -119,7 +133,7 @@ export default function CertificatePage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo mã, tên chứng chỉ..."
+              placeholder={t.certificates.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -133,7 +147,7 @@ export default function CertificatePage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.certificates.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -142,7 +156,7 @@ Thêm
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.certificates.exporting : t.certificates.export}
             </Button>
           </div>
         </div>
@@ -150,7 +164,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.certificates.loading}</p>
             </div>
           </div>
         ) : (

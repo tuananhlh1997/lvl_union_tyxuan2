@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreatePosition } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface AddPositionDialogProps {
@@ -12,6 +13,7 @@ interface AddPositionDialogProps {
 }
 
 export default function AddPositionDialog({ open, onOpenChange, onSuccess }: AddPositionDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const createPositionMutation = useCreatePosition()
   const user = useAuthStore((s) => s.user)
@@ -30,8 +32,8 @@ export default function AddPositionDialog({ open, onOpenChange, onSuccess }: Add
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.position_ID.trim()) errors.position_ID = 'Mã chức vụ không được bỏ trống'
-    if (!formData.position_Name.trim()) errors.position_Name = 'Tên chức vụ không được bỏ trống'
+    if (!formData.position_ID.trim()) errors.position_ID = t.position.codeRequired
+    if (!formData.position_Name.trim()) errors.position_Name = t.position.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -46,8 +48,8 @@ export default function AddPositionDialog({ open, onOpenChange, onSuccess }: Add
         user_serial_Key: user?.user_ID || '',
       })
       toast({
-        title: 'Thành công',
-        description: 'Thêm chức vụ thành công',
+        title: t.position.success,
+        description: t.position.addSuccess,
         variant: 'success',
       })
       onOpenChange(false)
@@ -55,9 +57,9 @@ export default function AddPositionDialog({ open, onOpenChange, onSuccess }: Add
       setFormData({ position_ID: '', position_Name: '', remark: '' })
       setFieldErrors({})
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm chức vụ thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.position.addFailed
       toast({
-        title: 'Lỗi',
+        title: t.position.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -67,17 +69,18 @@ export default function AddPositionDialog({ open, onOpenChange, onSuccess }: Add
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
+        <DialogDescription className="sr-only">Add position dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Thêm Chức Vụ</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.position.add} {t.position.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Chức Vụ <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.code}<span className="text-red-500">*</span></label>
             <input
               ref={positionIdInputRef}
               type="text"
-              placeholder="Mã chức vụ"
+              placeholder={t.position.code}
               value={formData.position_ID}
               onChange={(e) => {
                 setFormData({ ...formData, position_ID: e.target.value })
@@ -92,10 +95,10 @@ export default function AddPositionDialog({ open, onOpenChange, onSuccess }: Add
             {fieldErrors.position_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.position_ID}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Chức Vụ <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.name}<span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Tên chức vụ"
+              placeholder={t.position.name}
               value={formData.position_Name}
               onChange={(e) => {
                 setFormData({ ...formData, position_Name: e.target.value })
@@ -110,10 +113,10 @@ export default function AddPositionDialog({ open, onOpenChange, onSuccess }: Add
             {fieldErrors.position_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.position_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ghi Chú</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.remark}</label>
             <input
               type="text"
-              placeholder="Ghi chú"
+              placeholder={t.position.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
               className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
@@ -125,10 +128,10 @@ export default function AddPositionDialog({ open, onOpenChange, onSuccess }: Add
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.position.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createPositionMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createPositionMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createPositionMutation.isPending ? t.position.adding : t.position.add}
           </Button>
         </DialogFooter>
       </DialogContent>

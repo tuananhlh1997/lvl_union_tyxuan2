@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useQualifications, useExportQualificationsExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddQualificationDialog from './AddQualificationDialog'
 import EditQualificationDialog from './EditQualificationDialog'
@@ -16,6 +17,7 @@ const ITEMS_PER_PAGE = 50
 
 export default function QualificationPage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: qualifications = [], isLoading, refetch } = useQualifications()
   const exportMutation = useExportQualificationsExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-TDCM')
@@ -49,8 +51,8 @@ export default function QualificationPage() {
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.qualification.error,
+        description: t.qualification.noData,
         variant: 'destructive',
       })
       return
@@ -64,14 +66,14 @@ export default function QualificationPage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.qualification.success,
+        description: t.qualification.exportSuccess,
         variant: 'success',
       })
     } catch (err) {
       toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
+        title: t.qualification.error,
+        description: t.qualification.exportFailed,
         variant: 'destructive',
       })
     }
@@ -84,7 +86,7 @@ export default function QualificationPage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.qualification.actions}</span>
     </div>
   )
 
@@ -106,10 +108,10 @@ export default function QualificationPage() {
         </div>
       ),
     },
-    { field: 'qualification_ID', headerName: 'Mã Trình Độ', width: 150, pinned: 'left', filter: true },
-    { field: 'qualification_Name', headerName: 'Tên Trình Độ', width: 250, pinned: 'left', filter: true },
-    { field: 'remark', headerName: 'Ghi Chú', width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
-  ], [canEdit, canDelete])
+    { field: 'qualification_ID', headerName: t.qualification.qualificationCode, width: 150, pinned: 'left', filter: true },
+    { field: 'qualification_Name', headerName: t.qualification.qualificationName, width: 250, pinned: 'left', filter: true },
+    { field: 'remark', headerName: t.qualification.remark, width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -119,7 +121,7 @@ export default function QualificationPage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo mã, tên trình độ..."
+              placeholder={t.qualification.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -133,7 +135,7 @@ export default function QualificationPage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.qualification.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -142,7 +144,7 @@ Thêm
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.qualification.exporting : t.qualification.export}
             </Button>
           </div>
         </div>
@@ -150,7 +152,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.qualification.loading}</p>
             </div>
           </div>
         ) : (

@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteFactorInjury, type FactorInjury } from './factorInjuryHooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface DeleteFactorInjuryDialogProps {
   open: boolean
@@ -12,6 +13,7 @@ interface DeleteFactorInjuryDialogProps {
 }
 
 export default function DeleteFactorInjuryDialog({ open, onOpenChange, onSuccess, data }: DeleteFactorInjuryDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteFactorInjury()
 
@@ -20,11 +22,11 @@ export default function DeleteFactorInjuryDialog({ open, onOpenChange, onSuccess
 
     try {
       await deleteMutation.mutateAsync(data.factors_Contributing_Injury_ID)
-      toast({ title: 'Thành công', description: 'Xóa yếu tố thiết bị thành công', variant: 'success' })
+      toast({ title: t.causesAccident.success, description: t.causesAccident.deleteSuccess, variant: 'success' })
       onSuccess()
       onOpenChange(false)
     } catch (error: any) {
-      toast({ title: 'Lỗi', description: error.response?.data?.messageVi || 'Xóa yếu tố thiết bị thất bại', variant: 'destructive' })
+      toast({ title: t.causesAccident.error, description: error.response?.data?.messageVi || 'Xóa yếu tố thiết bị thất bại', variant: 'destructive' })
     }
   }
 
@@ -44,7 +46,7 @@ export default function DeleteFactorInjuryDialog({ open, onOpenChange, onSuccess
             Hủy
           </Button>
           <Button variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending}>
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.causesAccident.deleting : t.causesAccident.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { useSessionStorage } from '@/shared/useSessionStorage'
 import { useMenus, useDeleteMenu } from './hooks'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import * as LucideIcons from 'lucide-react'
 
 const getIconComponent = (iconName: string) => {
@@ -30,6 +31,7 @@ export default function ProgramPage() {
   const { data: menus = [], isLoading } = useMenus()
   const deleteMenuMutation = useDeleteMenu()
   const { data: permissions } = useCurrentUserPermissions('HT-CT')
+  const { t } = useLanguage()
   const [showAddModal, setShowAddModal] = useState(false)
   const [editingMenu, setEditingMenu] = useState<WebMenu | null>(null)
   const [showEditModal, setShowEditModal] = useState(false)
@@ -54,7 +56,7 @@ export default function ProgramPage() {
     const hasChildren = menus.some(m => m.parent_ID === menuId)
     if (hasChildren) {
       toast({
-        title: 'Lỗi',
+        title: t.program.error,
         description: 'Không thể xóa chương trình cha khi còn chương trình con',
         variant: 'destructive',
       })
@@ -68,14 +70,14 @@ export default function ProgramPage() {
     try {
       await deleteMenuMutation.mutateAsync(deleteConfirmMenuId)
       toast({
-        title: 'Thành công',
-        description: 'Xóa chương trình thành công',
+        title: t.program.success,
+        description: t.program.deleteSuccess,
         variant: 'success',
       })
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : 'Xóa chương trình thất bại')
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : t.program.deleteFailed)
       toast({
-        title: 'Lỗi',
+        title: t.program.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -110,7 +112,7 @@ export default function ProgramPage() {
         <TableCell className={`px-2 py-1.5 border-r border-gray-200 ${hasChildren ? 'font-bold text-red-700' : ''}`}>{menu.menu_Level}</TableCell>
         <TableCell className={`px-2 py-1.5 border-r border-gray-200 ${hasChildren ? 'font-bold' : ''}`}>
           <span className={`px-1.5 py-0.5 rounded text-xs font-semibold ${menu.is_Active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-            {menu.is_Active ? 'Hoạt động' : 'Không hoạt động'}
+            {menu.is_Active ? t.program.active : t.program.inactive}
           </span>
         </TableCell>
         <TableCell className={`px-2 py-1.5 border-r border-gray-200 ${hasChildren ? 'font-bold text-red-700' : ''}`}>{menu.path || '-'}</TableCell>
@@ -120,7 +122,7 @@ export default function ProgramPage() {
             className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed"
             onClick={() => { setEditingMenu(menu); setShowEditModal(true); }}
             disabled={!canEdit}
-            title="Sửa"
+            title={t.program.edit}
           >
             <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -130,7 +132,7 @@ export default function ProgramPage() {
             className="p-1 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed"
             onClick={() => handleDelete(menu.menu_ID)}
             disabled={deleteMenuMutation.isPending || (menu.menu_Level === 1 && menus.some(m => m.parent_ID === menu.menu_ID)) || !canDelete}
-            title={menu.menu_Level === 1 && menus.some(m => m.parent_ID === menu.menu_ID) ? 'Không thể xóa menu cha khi còn menu con' : 'Xóa'}
+            title={menu.menu_Level === 1 && menus.some(m => m.parent_ID === menu.menu_ID) ? 'Không thể xóa menu cha khi còn menu con' : t.program.delete}
           >
             <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -180,14 +182,14 @@ export default function ProgramPage() {
           <div className="fixed inset-0 bg-black/50 z-40" />
           <div className="fixed inset-0 flex items-center justify-center z-50">
             <div className="rounded-lg shadow-lg p-6 max-w-sm bg-white">
-              <h2 className="text-lg font-bold mb-4">Xác nhận xóa</h2>
-              <p className="text-sm mb-6 text-gray-700">Bạn có chắc chắn muốn xóa chương trình <strong>{menus.find(m => m.menu_ID === deleteConfirmMenuId)?.menu_Name}</strong>?</p>
+              <h2 className="text-lg font-bold mb-4">{t.program.confirmDelete}</h2>
+              <p className="text-sm mb-6 text-gray-700">{t.program.deleteMessage} <strong>{menus.find(m => m.menu_ID === deleteConfirmMenuId)?.menu_Name}</strong>?</p>
               <div className="flex gap-2 justify-end">
                 <Button variant="outline" size="sm" onClick={() => setDeleteConfirmMenuId(null)} disabled={deleteMenuMutation.isPending} className="!px-3 !py-1.5 !h-8 !text-xs">
-                  Hủy
+                  {t.program.cancel}
                 </Button>
                 <Button size="sm" variant="destructive" onClick={confirmDelete} disabled={deleteMenuMutation.isPending} className="!px-3 !py-1.5 !h-8 !text-xs">
-                  {deleteMenuMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+                  {deleteMenuMutation.isPending ? t.program.deleting : t.program.delete}
                 </Button>
               </div>
             </div>
@@ -198,14 +200,14 @@ export default function ProgramPage() {
         <div className="flex justify-between items-center mb-1 pb-1 gap-2">
           <input
             type="text"
-            placeholder="Tìm kiếm..."
+            placeholder={t.program.search}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
           />
           <Button onClick={() => setShowAddModal(true)} size="sm" className="!px-2 !py-1 !h-8 !text-xs !bg-blue-600 hover:!bg-blue-700 !text-white" disabled={!canAdd}>
             <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.program.add}
           </Button>
         </div>
 
@@ -213,7 +215,7 @@ Thêm
           <div className="flex items-center justify-center h-full text-gray-500">
             <div className="text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p>Đang tải...</p>
+              <p>{t.program.loading}</p>
             </div>
           </div>
         ) : (
@@ -222,14 +224,14 @@ Thêm
               <Table className="text-xs [&_thead_th]:h-auto">
                 <TableHeader className="sticky top-0 z-10 bg-white">
                   <TableRow className="border-gray-200">
-                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">Mã Chương Trình</TableHead>
-                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">Tên Chương Trình</TableHead>
+                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">{t.program.programCode}</TableHead>
+                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">{t.program.programName}</TableHead>
                     <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">Tên EN</TableHead>
-                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">Cấp Độ</TableHead>
-                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">Trạng Thái</TableHead>
-                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">Đường Dẫn</TableHead>
-                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">Icon</TableHead>
-                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">Hành Động</TableHead>
+                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">{t.program.level}</TableHead>
+                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">{t.program.status}</TableHead>
+                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">{t.program.path}</TableHead>
+                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">{t.program.icon}</TableHead>
+                    <TableHead className="border-r px-2 py-3 font-bold bg-white border-gray-200 text-black">{t.program.actions}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -279,7 +281,7 @@ Thêm
               disabled={!canAdd}
             >
               <Plus size={16} />
-              Thêm chương trình con
+              {t.program.add}
             </button>
           </div>
         )}

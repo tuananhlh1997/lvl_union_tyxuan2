@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteDecided } from './hooks'
 import type { Decided } from './api'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface DeleteDecidedDialogProps {
   open: boolean
@@ -12,6 +13,7 @@ interface DeleteDecidedDialogProps {
 }
 
 export default function DeleteDecidedDialog({ open, onOpenChange, onSuccess, data }: DeleteDecidedDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteDecided()
 
@@ -20,16 +22,16 @@ export default function DeleteDecidedDialog({ open, onOpenChange, onSuccess, dat
     try {
       await deleteMutation.mutateAsync(data.decided_Serial_Key)
       toast({
-        title: 'Thành công',
-        description: 'Xóa quyết định thành công',
+        title: t.decided.success,
+        description: t.decided.deleteSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa quyết định thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.decided.deleteFailed
       toast({
-        title: 'Lỗi',
+        title: t.decided.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -50,7 +52,7 @@ export default function DeleteDecidedDialog({ open, onOpenChange, onSuccess, dat
             Hủy
           </Button>
           <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.decided.deleting : t.decided.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

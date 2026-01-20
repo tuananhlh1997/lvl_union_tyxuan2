@@ -87,14 +87,13 @@ export interface StandardDataTableProps<T> {
   emptyMessage?: string;
   pagination?: boolean;
   showWrapper?: boolean;
-  rowSelection?: 'single' | 'multiple' | RowSelectionOptions;
+  rowSelection?: RowSelectionOptions;
+  selectionColumnDef?: any;
   getRowId?: (params: any) => string;
-  suppressRowClickSelection?: boolean;
   getRowStyle?: (params: any) => any;
   enableCellTextSelection?: boolean;
   ensureDomOrder?: boolean;
   onSelectionChanged?: (params: any) => void;
-  isRowSelectable?: (params: any) => boolean;
   domLayout?: 'normal' | 'autoHeight' | 'print';
 }
 
@@ -110,13 +109,12 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
       pagination = true,
       showWrapper = true,
       rowSelection,
+      selectionColumnDef,
       getRowId,
-      suppressRowClickSelection,
       getRowStyle,
       enableCellTextSelection,
       ensureDomOrder,
       onSelectionChanged,
-      isRowSelectable,
       domLayout,
     },
     ref
@@ -154,14 +152,13 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
           headerHeight={36}
           theme={myTheme}
           rowSelection={rowSelection}
+          selectionColumnDef={selectionColumnDef}
           getRowId={getRowId}
           getRowStyle={getRowStyle}
           enableCellTextSelection={enableCellTextSelection}
           ensureDomOrder={ensureDomOrder}
-          isRowSelectable={isRowSelectable}
           onSelectionChanged={onSelectionChanged}
           domLayout={domLayout}
-          suppressRowClickSelection={suppressRowClickSelection}
           localeText={{
             filterOoo: "Lọc...",
             equals: "Bằng",

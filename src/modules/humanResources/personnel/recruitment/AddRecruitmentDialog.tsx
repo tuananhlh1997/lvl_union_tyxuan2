@@ -21,6 +21,8 @@ import { useReligions } from '@/modules/category/religion/hooks'
 import { checkPersonWorkingApi, getAddressMappingApi, getWorkHistoryApi, getPersonByIdApi, createRecruitmentApi, updateRecruitmentApi, checkBlacklistApi } from './api'
 import type { Recruitment, WorkHistoryResponse, CreateRecruitmentRequest } from './api'
 import { useAuthStore } from '@/modules/auth/authStore'
+import { axiosInstance } from '@/shared/axios'
+import WorkingPersonAlertDialog from './WorkingPersonAlertDialog'
 
 interface InputFieldProps {
   label: string
@@ -29,11 +31,14 @@ interface InputFieldProps {
   type?: string
   span?: number
   disabled?: boolean
+  required?: boolean
 }
 
-const InputField = ({ label, value, onChange, type = 'text', span = 1, disabled = false }: InputFieldProps) => (
+const InputField = ({ label, value, onChange, type = 'text', span = 1, disabled = false, required = false }: InputFieldProps) => (
   <div className={span > 1 ? `col-span-${span}` : ''}>
-    <label className="text-[10px] font-semibold text-black block mb-0.5">{label}:</label>
+    <label className="text-[10px] font-semibold text-black block mb-0.5">
+      {label}:{required && <span className="text-red-600 ml-0.5">*</span>}
+    </label>
     <input
       type={type}
       value={value || ''}
@@ -48,9 +53,11 @@ interface InputFieldWithKeyDownProps extends InputFieldProps {
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void
 }
 
-const InputFieldWithKeyDown = ({ label, value, onChange, type = 'text', span = 1, disabled = false, onKeyDown }: InputFieldWithKeyDownProps) => (
+const InputFieldWithKeyDown = ({ label, value, onChange, type = 'text', span = 1, disabled = false, required = false, onKeyDown }: InputFieldWithKeyDownProps) => (
   <div className={span > 1 ? `col-span-${span}` : ''}>
-    <label className="text-[10px] font-semibold text-black block mb-0.5">{label}:</label>
+    <label className="text-[10px] font-semibold text-black block mb-0.5">
+      {label}:{required && <span className="text-red-600 ml-0.5">*</span>}
+    </label>
     <input
       type={type}
       value={value || ''}
@@ -79,9 +86,10 @@ interface AddRecruitmentDialogProps {
   onSuccess?: () => void
   prefilledData?: Partial<Recruitment> | null
   isEditing?: boolean
+  readonly?: boolean
 }
 
-export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, prefilledData, isEditing }: AddRecruitmentDialogProps) {
+export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, prefilledData, isEditing, readonly }: AddRecruitmentDialogProps) {
   const { toast } = useToast()
   const queryClient = useQueryClient()
   const { user } = useAuthStore()
@@ -116,6 +124,7 @@ export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, pr
   const [initialData, setInitialData] = useState<any>(null)
   const [workingPersonWarning, setWorkingPersonWarning] = useState<any>(null)
   const [blacklistWarning, setBlacklistWarning] = useState(false)
+  const [isGenderValidApi, setIsGenderValidApi] = useState(true)
   const lastAddressMappingCallRef = useRef<{tt?: string, qq?: string}>({})
   const userChangedWardRef = useRef(false) // Track if user manually changed ward
 
@@ -130,6 +139,36 @@ export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, pr
   }
 
   const normalizeValue = (val: any) => val || ''
+
+  // Check if gender matches CCCD
+  const isGenderValid = () => {
+    if (!formData.cccd || formData.cccd.length !== 12) return true
+    const genderCode = formData.cccd.substring(3, 4)
+    const expectedGender = (parseInt(genderCode) % 2 === 0) ? 'Nam' : 'Nữ'
+    return formData.gioiTinh === expectedGender && isGenderValidApi
+  }
+
+  // Check gender via API
+  const checkGenderApi = async (cccd: string, dateBorn: string, gender: string) => {
+    if (!cccd || cccd.length !== 12 || !dateBorn) {
+      setIsGenderValidApi(true)
+      return
+    }
+    try {
+      const genderCode = gender === 'Nam' ? '1' : '0'
+      const response = await axiosInstance.post<{ success: boolean; message: string; messageVi: string; data: boolean }>('/Common/check-gender', { dateBorn, cccd, gender: genderCode })
+      setIsGenderValidApi(response.data.data === true)
+    } catch (error) {
+      setIsGenderValidApi(true)
+    }
+  }
+
+  // Check gender on initial load
+  useEffect(() => {
+    if (open && formData.cccd && formData.cccd.length === 12 && formData.ngaySinh && formData.gioiTinh) {
+      checkGenderApi(formData.cccd, formData.ngaySinh, formData.gioiTinh)
+    }
+  }, [open, formData.cccd, formData.ngaySinh, formData.gioiTinh])
 
   const hasChanges = Object.keys(formData).some(key => 
     normalizeValue(formData[key as keyof typeof formData]) !== normalizeValue(initialData?.[key])
@@ -152,6 +191,11 @@ export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, pr
       return
     }
     
+    if (value.length < 12) {
+      setKinhNghiem('landau')
+      setNhanVienTruoc([])
+    }
+    
     if (value.length === 12) {
       // Extract birth year and gender from CCCD
       const centuryCode = value.substring(0, 1)
@@ -171,7 +215,7 @@ export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, pr
         toast({ title: 'Cảnh báo', description: 'Người này chưa đủ 18 tuổi', variant: 'destructive' })
       }
       
-      const gender = (parseInt(genderCode) % 2 === 0) ? 'Nữ' : 'Nam'
+      const gender = (parseInt(genderCode) % 2 === 0) ? 'Nam' : 'Nữ'
       setFormData(prev => ({...prev, gioiTinh: gender}))
       
       try {
@@ -500,7 +544,7 @@ export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, pr
           const ketQuaValue: 'dat' | 'khongdat' | 'doidiendien' | 'doibosung' | 'henpv' | 'baoluu' = ketQuaMap[(prefilledData as any).ketQuaPhongVan as keyof typeof ketQuaMap] || 'dat'
           const loaiNhanSuValue = (prefilledData as any).loaiCongViec === 'Công nhân' || (prefilledData as any).loaiCongViec?.includes('Công nhân') ? 'congnhan' : 'nhanvien'
           const kinhNghiemValue = (prefilledData as any).tayNghe === 'Lần đầu' || (prefilledData as any).tayNghe?.includes('Lần đầu') ? 'landau' : 'dalamtyxuan'
-          const isThiTayNghe = (prefilledData as any).tayNghe?.includes('Thi') || false
+          const isThiTayNghe = (prefilledData as any).tayNghe?.includes('Có thi') || (prefilledData as any).tayNghe?.includes('Thi') || false
           const remarkValue = (prefilledData as any).ghiChu || (prefilledData as any).phongVanKhac || ''
           const newFormatDataValue = {
             tinhTT_New: (prefilledData as any).tinhTT_Moi || '',
@@ -866,11 +910,11 @@ export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, pr
                       className="w-full px-2 py-0.5 border border-gray-300 rounded text-[11px] leading-tight h-[27px]"
                     />
                   </div>
-                  <div className="col-span-2"><InputField label="Họ và tên" value={formData.hoTen?.toUpperCase()} onChange={(v) => setFormData({...formData, hoTen: v})} disabled={!!prefilledData || isEditing} /></div>
-                  <InputField label="Ngày sinh" value={formData.ngaySinh} onChange={(v) => setFormData({...formData, ngaySinh: v})} type="date" />
-                  <InputField label="CCCD" value={formData.cccd} onChange={handleCCCDChange} disabled={!!prefilledData || isEditing} />
+                  <div className="col-span-2"><InputField label="Họ và tên" value={formData.hoTen?.toUpperCase()} onChange={(v) => setFormData({...formData, hoTen: v})} disabled={!!prefilledData || isEditing} required /></div>
+                  <InputField label="Ngày sinh" value={formData.ngaySinh} onChange={(v) => { setFormData({...formData, ngaySinh: v}); checkGenderApi(formData.cccd || '', v, formData.gioiTinh || 'Nam') }} type="date" />
+                  <InputField label="CCCD" value={formData.cccd} onChange={handleCCCDChange} disabled={!!prefilledData || isEditing} required />
                   <InputField label="CMND" value={formData.cmnd} onChange={handleCMNDChange} disabled={!!prefilledData || isEditing} />
-                  <InputField label="Ngày cấp" value={formData.ngayCap} onChange={(v) => setFormData({...formData, ngayCap: v})} type="date" />
+                  <InputField label="Ngày cấp" value={formData.ngayCap} onChange={(v) => setFormData({...formData, ngayCap: v})} type="date" required />
                   <div className="col-span-2">
                     <label className="text-[10px] font-semibold text-black block mb-0.5">Nơi cấp:</label>
                     <Combobox options={cucCanhSatOptions} value={formData.noiCap||'CUC_CANH_SAT_QLHC_TTXH'} onValueChange={(v)=>setFormData({...formData,noiCap:v})} placeholder="Chọn" compact inDialog />
@@ -1049,7 +1093,7 @@ export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, pr
                           </option>
                         )
                       })}
-                      {nhanVienTruoc.length === 0 && formData.cccd && (
+                      {nhanVienTruoc.length === 0 && formData.cccd && formData.cccd.length === 12 && (
                         <option disabled>Không có lịch sử làm việc</option>
                       )}
                     </select>
@@ -1130,50 +1174,30 @@ export default function AddRecruitmentDialog({ open, onOpenChange, onSuccess, pr
         </div>
 
         <DialogFooter className="pt-1">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-7 !text-xs">Hủy</Button>
-          <Button size="sm" onClick={handleSubmit} disabled={isEditing ? !hasChanges : !formData.hoTen?.trim() || !formData.cccd?.trim() || !formData.cmnd?.trim()} className="!bg-blue-600 hover:!bg-blue-700 !h-7 !text-xs disabled:opacity-50 disabled:cursor-not-allowed">Lưu</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-
-    {/* Warning dialog for working person */}
-    <Dialog open={!!workingPersonWarning} onOpenChange={(open) => !open && setWorkingPersonWarning(null)}>
-      <DialogContent className="max-w-sm z-[10000]" onInteractOutside={(e) => e.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-orange-600">⚠️ Cảnh báo</DialogTitle>
-        </DialogHeader>
-        
-        <div className="space-y-4">
-          <p className="text-sm text-gray-700"><strong>Nhân sự này đang làm việc tại công ty</strong></p>
-          
-          {workingPersonWarning && (
-            <div className="bg-orange-50 border border-orange-200 rounded p-3 space-y-2">
-              <div className="grid grid-cols-2 text-sm">
-                <span className="text-gray-600">Mã:</span>
-                <span className="font-medium">{workingPersonWarning.person_ID}</span>
+          {readonly ? (
+            <div className="flex items-center justify-between w-full">
+              <div className="flex items-center gap-2 text-xs text-red-600">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                <span>Hồ sơ đã xác nhận, không thể chỉnh sửa</span>
               </div>
-              <div className="grid grid-cols-2 text-sm">
-                <span className="text-gray-600">Tên:</span>
-                <span className="font-medium">{workingPersonWarning.person_Name}</span>
-              </div>
-              <div className="grid grid-cols-2 text-sm">
-                <span className="text-gray-600">Phòng ban:</span>
-                <span className="font-medium">{workingPersonWarning.department_Current}</span>
-              </div>
-              <div className="grid grid-cols-2 text-sm">
-                <span className="text-gray-600">Ngày vào:</span>
-                <span className="font-medium">{workingPersonWarning.date_Come_In ? new Date(workingPersonWarning.date_Come_In).toLocaleDateString('vi-VN') : 'N/A'}</span>
-              </div>
+              <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-7 !text-xs">Đóng</Button>
+            </div>
+          ) : (
+            <div className="flex gap-1">
+              <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-7 !text-xs">Hủy</Button>
+              <Button size="sm" onClick={handleSubmit} disabled={isEditing ? !hasChanges || !isGenderValid() : !formData.hoTen?.trim() || !formData.cccd?.trim() || formData.cccd.length !== 12 || !formData.ngayCap?.trim() || !isGenderValid()} className="!bg-blue-600 hover:!bg-blue-700 !h-7 !text-xs disabled:opacity-50 disabled:cursor-not-allowed">Lưu</Button>
             </div>
           )}
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" size="sm" onClick={() => setWorkingPersonWarning(null)} className="!h-7 !text-xs">Đóng</Button>
-          <Button size="sm" onClick={() => setWorkingPersonWarning(null)} className="!bg-blue-600 hover:!bg-blue-700 !h-7 !text-xs">Tiếp tục</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    <WorkingPersonAlertDialog 
+      open={!!workingPersonWarning} 
+      onOpenChange={(open) => !open && setWorkingPersonWarning(null)} 
+      data={workingPersonWarning}
+      onContinue={() => setWorkingPersonWarning(null)}
+    />
 
     {/* Blacklist warning dialog */}
     <Dialog open={blacklistWarning} onOpenChange={setBlacklistWarning}>

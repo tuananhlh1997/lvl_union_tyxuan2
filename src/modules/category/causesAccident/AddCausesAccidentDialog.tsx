@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
@@ -6,6 +6,7 @@ import { useCreateCausesAccident, useTypeAccidents, useTypeAccidentDetails } fro
 import { useAuthStore } from '@/modules/auth/authStore'
 import { generateAccidentIdApi } from './api'
 import { Combobox } from '@/components/ui/combobox'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface AddCausesAccidentDialogProps {
   open: boolean
@@ -14,22 +15,25 @@ interface AddCausesAccidentDialogProps {
 }
 
 export default function AddCausesAccidentDialog({ open, onOpenChange, onSuccess }: AddCausesAccidentDialogProps) {
+  const { t, language } = useLanguage()
   const { toast } = useToast()
   const createMutation = useCreateCausesAccident()
   const user = useAuthStore((s) => s.user)
   const { data: typeAccidents = [] } = useTypeAccidents()
   const { data: typeDetails = [] } = useTypeAccidentDetails()
-  const [formData, setFormData] = useState({ causes_Accident_ID: '', type_Accident: '', type_Accident_Detail: '', causes_Accident_Name: '', type_Job: '' })
+  const [formData, setFormData] = useState({ causes_Accident_ID: '', type_Accident: '', type_Accident_Detail: '', causes_Accident_Name: '', type_Job: '', remark: '' })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const nameInputRef = useRef<HTMLInputElement>(null)
 
   const typeOptions = typeAccidents.map(t => ({ value: t.key, label: `${t.key} - ${t.name}` }))
   const detailOptions = typeDetails.map(d => ({ value: d.key, label: `${d.key} - ${d.name}` }))
 
   useEffect(() => {
     if (open) {
-      setFormData({ causes_Accident_ID: '', type_Accident: '', type_Accident_Detail: '', causes_Accident_Name: '', type_Job: '' })
+      setFormData({ causes_Accident_ID: '', type_Accident: '', type_Accident_Detail: '', causes_Accident_Name: '', type_Job: '', remark: '' })
       setFieldErrors({})
       createMutation.reset()
+      setTimeout(() => nameInputRef.current?.focus(), 0)
     }
   }, [open])
 
@@ -56,9 +60,9 @@ export default function AddCausesAccidentDialog({ open, onOpenChange, onSuccess 
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.causes_Accident_ID) errors.causes_Accident_ID = 'Mã không được bỏ trống'
-    if (!formData.type_Accident) errors.type_Accident = 'Loại tai nạn không được bỏ trống'
-    if (!formData.causes_Accident_Name) errors.causes_Accident_Name = 'Tên nguyên nhân không được bỏ trống'
+    if (!formData.causes_Accident_ID) errors.causes_Accident_ID = t.causesAccident.codeRequired
+    if (!formData.type_Accident) errors.type_Accident = t.causesAccident.typeRequired
+    if (!formData.causes_Accident_Name) errors.causes_Accident_Name = t.causesAccident.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -67,12 +71,22 @@ export default function AddCausesAccidentDialog({ open, onOpenChange, onSuccess 
     if (!validateForm()) return
     try {
       await createMutation.mutateAsync({ ...formData, user_ID: user?.user_ID || '' })
-      toast({ title: 'Thành công', description: 'Thêm loại tai nạn lao động thành công', variant: 'success' })
-      onSuccess()
+      toast({
+        title: t.causesAccident.success,
+        description: t.causesAccident.addSuccess,
+        variant: 'success',
+      })
       onOpenChange(false)
+      onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm loại tai nạn lao động thất bại'
-      toast({ title: 'Lỗi', description: errorMsg, variant: 'destructive' })
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.causesAccident.addFailed
+      if (errorMsg) {
+        toast({
+          title: t.causesAccident.error,
+          description: errorMsg,
+          variant: 'destructive',
+        })
+      }
     }
   }
 
@@ -80,11 +94,11 @@ export default function AddCausesAccidentDialog({ open, onOpenChange, onSuccess 
     <Dialog open={open}>
       <DialogContent className="sm:max-w-md p-3" onEscapeKeyDown={() => onOpenChange(false)}>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Thêm Loại Tai Nạn Lao Động</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.causesAccident.add} {t.causesAccident.name}</DialogTitle>
         </DialogHeader>
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Loại Tai Nạn <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.causesAccident.typeAccident}<span className="text-red-500">*</span></label>
             <Combobox
               options={typeOptions}
               value={formData.type_Accident}
@@ -92,25 +106,25 @@ export default function AddCausesAccidentDialog({ open, onOpenChange, onSuccess 
                 setFormData({ ...formData, type_Accident: value, type_Accident_Detail: '', causes_Accident_ID: '' })
                 if (fieldErrors.type_Accident) setFieldErrors({ ...fieldErrors, type_Accident: '' })
               }}
-              placeholder="Chọn loại tai nạn"
+              placeholder={t.causesAccident.selectType}
               compact
             />
             {fieldErrors.type_Accident && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.type_Accident}</p>}
           </div>
           {formData.type_Accident === '1' && (
             <div>
-              <label className="text-xs font-medium block mb-1 text-gray-700">Chi Tiết <span className="text-red-500">*</span></label>
+              <label className="text-xs font-medium block mb-1 text-gray-700">{t.causesAccident.detail}<span className="text-red-500">*</span></label>
               <Combobox
                 options={detailOptions}
                 value={formData.type_Accident_Detail}
                 onValueChange={(value) => setFormData({ ...formData, type_Accident_Detail: value })}
-                placeholder="Chọn chi tiết"
+                placeholder={t.causesAccident.selectDetail}
                 compact
               />
             </div>
           )}
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.causesAccident.code}</label>
             <input
               type="text"
               value={formData.causes_Accident_ID}
@@ -119,31 +133,54 @@ export default function AddCausesAccidentDialog({ open, onOpenChange, onSuccess 
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Nguyên Nhân <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.causesAccident.name}<span className="text-red-500">*</span></label>
             <input
+              ref={nameInputRef}
               type="text"
-              placeholder="Tên nguyên nhân"
+              placeholder={t.causesAccident.namePlaceholder}
               value={formData.causes_Accident_Name}
-              onChange={(e) => { setFormData({ ...formData, causes_Accident_Name: e.target.value }); if (fieldErrors.causes_Accident_Name) setFieldErrors({ ...fieldErrors, causes_Accident_Name: '' }) }}
-              className={`w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 ${fieldErrors.causes_Accident_Name ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-gray-400'}`}
+              onChange={(e) => {
+                setFormData({ ...formData, causes_Accident_Name: e.target.value })
+                if (fieldErrors.causes_Accident_Name) setFieldErrors({ ...fieldErrors, causes_Accident_Name: '' })
+              }}
+              className={`w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 ${
+                fieldErrors.causes_Accident_Name
+                  ? 'border-red-500 focus:ring-red-500'
+                  : 'border-gray-300 focus:ring-gray-400'
+              }`}
             />
             {fieldErrors.causes_Accident_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.causes_Accident_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Loại Công Việc</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.causesAccident.jobType}</label>
             <input
               type="text"
-              placeholder="Loại công việc"
+              placeholder={t.causesAccident.jobTypePlaceholder}
               value={formData.type_Job}
               onChange={(e) => setFormData({ ...formData, type_Job: e.target.value })}
               className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
             />
           </div>
+          <div>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.causesAccident.remark}</label>
+            <input
+              type="text"
+              placeholder={t.causesAccident.remark}
+              value={formData.remark}
+              onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
+              className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
+            />
+          </div>
         </div>
         <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-8 !text-xs">Hủy</Button>
+          <Button variant="outline" size="sm" onClick={(e) => {
+            e.stopPropagation()
+            onOpenChange(false)
+          }} className="!h-8 !text-xs">
+            {t.causesAccident.cancel}
+          </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createMutation.isPending ? t.causesAccident.adding : t.causesAccident.add}
           </Button>
         </DialogFooter>
       </DialogContent>

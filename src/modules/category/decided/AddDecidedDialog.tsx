@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateDecided } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface AddDecidedDialogProps {
@@ -12,6 +13,7 @@ interface AddDecidedDialogProps {
 }
 
 export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddDecidedDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const createMutation = useCreateDecided()
   const user = useAuthStore((s) => s.user)
@@ -30,8 +32,8 @@ export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddD
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.decided_Serial_Key.trim()) errors.decided_Serial_Key = 'Mã quyết định không được bỏ trống'
-    if (!formData.decided_Name.trim()) errors.decided_Name = 'Tên quyết định không được bỏ trống'
+    if (!formData.decided_Serial_Key.trim()) errors.decided_Serial_Key = t.decided.codeRequired
+    if (!formData.decided_Name.trim()) errors.decided_Name = t.decided.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -45,8 +47,8 @@ export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddD
         remark: formData.remark || null,
       })
       toast({
-        title: 'Thành công',
-        description: 'Thêm quyết định thành công',
+        title: t.decided.success,
+        description: t.decided.addSuccess,
         variant: 'success',
       })
       onOpenChange(false)
@@ -54,9 +56,9 @@ export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddD
       setFormData({ decided_Serial_Key: '', decided_Name: '', remark: '' })
       setFieldErrors({})
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm quyết định thất bại'
+      const errorMsg = (err?.response?.data?.messageVi || err?.response?.data?.message || t.decided.addFailed)
       toast({
-        title: 'Lỗi',
+        title: t.decided.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -67,17 +69,17 @@ export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddD
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Thêm Quyết Định</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.decided.add} {t.decided.title}</DialogTitle>
           <DialogDescription className="sr-only">Thêm quyết định mới</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Quyết Định <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.decided.code} <span className="text-red-500">*</span></label>
             <input
               ref={decidedKeyInputRef}
               type="text"
-              placeholder="Mã quyết định"
+              placeholder={t.decided.code}
               value={formData.decided_Serial_Key}
               onChange={(e) => {
                 setFormData({ ...formData, decided_Serial_Key: e.target.value })
@@ -92,10 +94,10 @@ export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddD
             {fieldErrors.decided_Serial_Key && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.decided_Serial_Key}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Quyết Định <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.decided.name} <span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Tên quyết định"
+              placeholder={t.decided.name}
               value={formData.decided_Name}
               onChange={(e) => {
                 setFormData({ ...formData, decided_Name: e.target.value })
@@ -110,10 +112,10 @@ export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddD
             {fieldErrors.decided_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.decided_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ghi Chú</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.decided.remark}</label>
             <input
               type="text"
-              placeholder="Ghi chú"
+              placeholder={t.decided.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
               className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
@@ -125,10 +127,10 @@ export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddD
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.decided.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createMutation.isPending ? t.decided.adding : t.decided.add}
           </Button>
         </DialogFooter>
       </DialogContent>

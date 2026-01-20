@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { type RegisterUserData, type Role } from './api'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ interface AddUserDialogProps {
 }
 
 export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const user = useAuthStore((s) => s.user)
   const { data: roles = [] } = useRoles()
@@ -34,6 +36,15 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
   })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const userIdInputRef = useRef<HTMLInputElement>(null)
+
+  const getTranslation = (key: string) => {
+    const keys = key.split('.')
+    let value: any = t
+    for (const k of keys) {
+      value = value?.[k]
+    }
+    return value || key
+  }
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme')
@@ -60,9 +71,9 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.user_ID.trim()) errors.user_ID = 'Mã người dùng không được bỏ trống'
-    if (!formData.fullName.trim()) errors.fullName = 'Họ và tên không được bỏ trống'
-    if (!formData.password.trim()) errors.password = 'Mật khẩu không được bỏ trống'
+    if (!formData.user_ID.trim()) errors.user_ID = getTranslation('user.userCode') + ' ' + getTranslation('user.error')
+    if (!formData.fullName.trim()) errors.fullName = getTranslation('user.fullName') + ' ' + getTranslation('user.error')
+    if (!formData.password.trim()) errors.password = getTranslation('user.error')
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -75,8 +86,8 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
         create_User: user?.user_ID || '',
       })
       toast({
-        title: 'Thành công',
-        description: res.data?.messageVi || 'Thêm người dùng thành công',
+        title: getTranslation('user.error'),
+        description: res.data?.messageVi || getTranslation('user.add'),
         variant: 'success',
       })
       onOpenChange(false)
@@ -90,9 +101,9 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
       })
       setFieldErrors({})
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : 'Thêm người dùng thất bại')
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err instanceof Error ? err.message : getTranslation('user.error'))
       toast({
-        title: 'Lỗi',
+        title: getTranslation('user.error'),
         description: errorMsg,
         variant: 'destructive',
       })
@@ -103,16 +114,16 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
     <Dialog open={open}>
       <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)} style={isDark ? { backgroundColor: '#1f2937', borderColor: '#374151' } : {}}>
         <DialogHeader className="pb-1">
-          <DialogTitle style={isDark ? { color: '#ffffff' } : {}} className="text-base font-bold transition-colors duration-300">Thêm Người Dùng</DialogTitle>
+          <DialogTitle style={isDark ? { color: '#ffffff' } : {}} className="text-base font-bold transition-colors duration-300">{getTranslation('user.add')}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Mã Người Dùng <span className="text-red-500">*</span></label>
+            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.userCode')} <span className="text-red-500">*</span></label>
             <input
               ref={userIdInputRef}
               type="text"
-              placeholder="Mã người dùng"
+              placeholder={getTranslation('user.userCode')}
               value={formData.user_ID}
               onChange={(e) => {
                 setFormData({ ...formData, user_ID: e.target.value })
@@ -127,10 +138,10 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
             {fieldErrors.user_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.user_ID}</p>}
           </div>
           <div>
-            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Họ Và Tên <span className="text-red-500">*</span></label>
+            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.fullName')} <span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Họ và tên"
+              placeholder={getTranslation('user.fullName')}
               value={formData.fullName}
               onChange={(e) => {
                 setFormData({ ...formData, fullName: e.target.value })
@@ -145,10 +156,10 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
             {fieldErrors.fullName && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.fullName}</p>}
           </div>
           <div>
-            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Mật Khẩu <span className="text-red-500">*</span></label>
+            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.error')} <span className="text-red-500">*</span></label>
             <input
               type="password"
-              placeholder="Mật khẩu"
+              placeholder={getTranslation('user.error')}
               value={formData.password}
               onChange={(e) => {
                 setFormData({ ...formData, password: e.target.value })
@@ -163,12 +174,12 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
             {fieldErrors.password && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.password}</p>}
           </div>
           <div>
-            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>Vai Trò</label>
+            <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.roles')}</label>
             <Combobox
               options={roles.map((role) => ({ value: role.role_ID, label: role.role_Name }))}
               value={formData.roles}
               onValueChange={(value) => setFormData({ ...formData, roles: value })}
-              placeholder="Chọn vai trò..."
+              placeholder={getTranslation('user.roles')}
               isDark={isDark}
               compact={true}
             />
@@ -182,7 +193,7 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
               className={`w-4 h-4 rounded ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-300'} border`}
             />
             <label htmlFor="is_admin" className={`text-xs font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-              Quản Trị Viên
+              {getTranslation('user.isAdmin')}
             </label>
           </div>
         </div>
@@ -191,10 +202,10 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {getTranslation('user.cancel')}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={registerMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {registerMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {registerMutation.isPending ? getTranslation('user.loading') : getTranslation('user.add')}
           </Button>
         </DialogFooter>
       </DialogContent>

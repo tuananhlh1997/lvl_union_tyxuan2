@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { Combobox } from '@/components/ui/combobox'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateNation, useNations } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface AddNationDialogProps {
@@ -13,6 +14,7 @@ interface AddNationDialogProps {
 }
 
 export default function AddNationDialog({ open, onOpenChange, onSuccess }: AddNationDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const createMutation = useCreateNation()
   const { data: nations = [] } = useNations()
@@ -33,9 +35,9 @@ export default function AddNationDialog({ open, onOpenChange, onSuccess }: AddNa
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.nation_Serial_Key.trim()) errors.nation_Serial_Key = 'Mã dân tộc không được bỏ trống'
-    if (!formData.nation_Name.trim()) errors.nation_Name = 'Tên dân tộc không được bỏ trống'
-    if (!formData.state_Serial_Key) errors.state_Serial_Key = 'Quốc gia không được bỏ trống'
+    if (!formData.nation_Serial_Key.trim()) errors.nation_Serial_Key = t.nation.codeRequired
+    if (!formData.nation_Name.trim()) errors.nation_Name = t.nation.nameRequired
+    if (!formData.state_Serial_Key) errors.state_Serial_Key = t.nation.stateRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -53,16 +55,16 @@ export default function AddNationDialog({ open, onOpenChange, onSuccess }: AddNa
         user_Serial_Key: user?.user_ID || '',
       })
       toast({
-        title: 'Thành công',
-        description: 'Thêm dân tộc thành công',
+        title: t.nation.success,
+        description: t.nation.addSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm dân tộc thất bại'
+      const errorMsg = (language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi)) || t.nation.addFailed
       toast({
-        title: 'Lỗi',
+        title: t.nation.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -72,17 +74,18 @@ export default function AddNationDialog({ open, onOpenChange, onSuccess }: AddNa
   return (
     <Dialog open={open}>
       <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
+        <DialogDescription className="sr-only">Add nation dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Thêm Dân Tộc</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.nation.add} {t.nation.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Dân Tộc <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.nation.code}<span className="text-red-500">*</span></label>
             <input
               ref={nationIdInputRef}
               type="text"
-              placeholder="Mã dân tộc"
+              placeholder={t.nation.code}
               value={formData.nation_Serial_Key}
               onChange={(e) => {
                 setFormData({ ...formData, nation_Serial_Key: e.target.value })
@@ -97,10 +100,10 @@ export default function AddNationDialog({ open, onOpenChange, onSuccess }: AddNa
             {fieldErrors.nation_Serial_Key && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.nation_Serial_Key}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Dân Tộc <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.nation.name}<span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Tên dân tộc"
+              placeholder={t.nation.name}
               value={formData.nation_Name}
               onChange={(e) => {
                 setFormData({ ...formData, nation_Name: e.target.value })
@@ -115,7 +118,7 @@ export default function AddNationDialog({ open, onOpenChange, onSuccess }: AddNa
             {fieldErrors.nation_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.nation_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Quốc Gia <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.nation.state} <span className="text-red-500">*</span></label>
             <Combobox
               options={Array.from(new Set(nations.map(n => n.state_Serial_Key))).map((key) => {
                 const nation = nations.find(n => n.state_Serial_Key === key)
@@ -126,7 +129,7 @@ export default function AddNationDialog({ open, onOpenChange, onSuccess }: AddNa
                 setFormData({ ...formData, state_Serial_Key: value })
                 if (fieldErrors.state_Serial_Key) setFieldErrors({ ...fieldErrors, state_Serial_Key: '' })
               }}
-              placeholder="Chọn quốc gia"
+              placeholder={t.nation.selectState}
               compact={true}
             />
             {fieldErrors.state_Serial_Key && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.state_Serial_Key}</p>}
@@ -137,10 +140,10 @@ export default function AddNationDialog({ open, onOpenChange, onSuccess }: AddNa
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.nation.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createMutation.isPending ? t.nation.adding : t.nation.add}
           </Button>
         </DialogFooter>
       </DialogContent>

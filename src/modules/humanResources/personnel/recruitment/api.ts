@@ -206,3 +206,7 @@ export interface ConfirmRecruitmentsBulkResponse {
 export const confirmRecruitmentsBulkApi = (ids: string[]) => {
   return axiosInstance.put<ConfirmRecruitmentsBulkResponse>('/person/person/Recruitment/confirm-bulk', { ids })
 }
+
+export const transferRecruitmentApi = (id: string) => {
+  return axiosInstance.put<{ success: boolean; message: string; messageVi: string; data: any }>(`/person/person/Recruitment/${id}/transfer`)
+}

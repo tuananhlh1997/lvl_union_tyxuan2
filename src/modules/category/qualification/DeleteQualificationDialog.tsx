@@ -1,9 +1,10 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteQualification } from './hooks'
 import type { Qualification } from './api'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface DeleteQualificationDialogProps {
   open: boolean
@@ -13,6 +14,7 @@ interface DeleteQualificationDialogProps {
 }
 
 export default function DeleteQualificationDialog({ open, onOpenChange, onSuccess, data }: DeleteQualificationDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteQualification()
 
@@ -21,16 +23,16 @@ export default function DeleteQualificationDialog({ open, onOpenChange, onSucces
     try {
       await deleteMutation.mutateAsync(data.qualification_ID)
       toast({
-        title: 'Thành công',
-        description: 'Xóa trình độ thành công',
+        title: t.qualification.success,
+        description: t.qualification.deleteSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa trình độ thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.qualification.deleteFailed
       toast({
-        title: 'Lỗi',
+        title: t.qualification.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -42,18 +44,19 @@ export default function DeleteQualificationDialog({ open, onOpenChange, onSucces
   return (
     <Dialog open={open}>
       <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
+        <DialogDescription className="sr-only">Delete qualification confirmation dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Xác nhận xóa</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.qualification.confirmDelete}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-gray-700">
-          Bạn có chắc chắn muốn xóa trình độ <strong>{data.qualification_Name}</strong>?
+          {t.qualification.deleteMessage} <strong>{data.qualification_Name}</strong>?
         </p>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            Hủy
+            {t.qualification.cancel}
           </Button>
           <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.qualification.deleting : t.qualification.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

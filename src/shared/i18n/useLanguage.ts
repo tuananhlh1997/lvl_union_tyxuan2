@@ -9,11 +9,22 @@ export const useLanguage = () => {
     if (saved) {
       setLanguage(saved)
     }
+
+    const handleStorageChange = () => {
+      const updated = localStorage.getItem('language') as Language
+      if (updated) {
+        setLanguage(updated)
+      }
+    }
+
+    window.addEventListener('storage', handleStorageChange)
+    return () => window.removeEventListener('storage', handleStorageChange)
   }, [])
 
   const changeLanguage = (lang: Language) => {
     setLanguage(lang)
     localStorage.setItem('language', lang)
+    window.dispatchEvent(new Event('storage'))
   }
 
   return {

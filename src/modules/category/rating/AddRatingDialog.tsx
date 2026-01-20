@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateRating } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface AddRatingDialogProps {
@@ -12,6 +13,7 @@ interface AddRatingDialogProps {
 }
 
 export default function AddRatingDialog({ open, onOpenChange, onSuccess }: AddRatingDialogProps) {
+  const { t, language } = useLanguage()
   const { toast } = useToast()
   const createRatingMutation = useCreateRating()
   const user = useAuthStore((s) => s.user)
@@ -30,8 +32,8 @@ export default function AddRatingDialog({ open, onOpenChange, onSuccess }: AddRa
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.rating_ID.trim()) errors.rating_ID = 'Mã loại bình bầu không được bỏ trống'
-    if (!formData.rating_Name.trim()) errors.rating_Name = 'Tên loại bình bầu không được bỏ trống'
+    if (!formData.rating_ID.trim()) errors.rating_ID = t.rating.codeRequired
+    if (!formData.rating_Name.trim()) errors.rating_Name = t.rating.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -46,16 +48,16 @@ export default function AddRatingDialog({ open, onOpenChange, onSuccess }: AddRa
         user_Serial_Key: user?.user_ID || '',
       })
       toast({
-        title: 'Thành công',
-        description: 'Thêm loại bình bầu thành công',
+        title: t.rating.success,
+        description: t.rating.addSuccess,
         variant: 'success',
       })
       onSuccess()
       onOpenChange(false)
     } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm loại bình bầu thất bại'
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.rating.addFailed
       toast({
-        title: 'Lỗi',
+        title: t.rating.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -65,17 +67,18 @@ export default function AddRatingDialog({ open, onOpenChange, onSuccess }: AddRa
   return (
     <Dialog open={open}>
       <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
+        <DialogDescription className="sr-only">Add rating dialog</DialogDescription>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Thêm Loại Bình Bầu</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.rating.add} {t.rating.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Loại Bình Bầu <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.rating.code}<span className="text-red-500">*</span></label>
             <input
               ref={ratingIdInputRef}
               type="text"
-              placeholder="Mã loại bình bầu"
+              placeholder={t.rating.code}
               value={formData.rating_ID}
               onChange={(e) => {
                 setFormData({ ...formData, rating_ID: e.target.value })
@@ -90,10 +93,10 @@ export default function AddRatingDialog({ open, onOpenChange, onSuccess }: AddRa
             {fieldErrors.rating_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.rating_ID}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Loại Bình Bầu <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.rating.name}<span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Tên loại bình bầu"
+              placeholder={t.rating.name}
               value={formData.rating_Name}
               onChange={(e) => {
                 setFormData({ ...formData, rating_Name: e.target.value })
@@ -110,10 +113,10 @@ export default function AddRatingDialog({ open, onOpenChange, onSuccess }: AddRa
         </div>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-8 !text-xs">
-            Hủy
+            {t.rating.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createRatingMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createRatingMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createRatingMutation.isPending ? t.rating.adding : t.rating.add}
           </Button>
         </DialogFooter>
       </DialogContent>

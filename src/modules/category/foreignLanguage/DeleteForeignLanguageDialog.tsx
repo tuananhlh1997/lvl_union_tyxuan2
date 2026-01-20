@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteForeignLanguage } from './hooks'
 import type { ForeignLanguage } from './api'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface DeleteForeignLanguageDialogProps {
   open: boolean
@@ -13,6 +14,7 @@ interface DeleteForeignLanguageDialogProps {
 }
 
 export default function DeleteForeignLanguageDialog({ open, onOpenChange, onSuccess, data }: DeleteForeignLanguageDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteForeignLanguage()
 
@@ -21,39 +23,37 @@ export default function DeleteForeignLanguageDialog({ open, onOpenChange, onSucc
     try {
       await deleteMutation.mutateAsync(data.foreign_Language_ID)
       toast({
-        title: 'Thành công',
-        description: 'Xóa ngoại ngữ thành công',
+        title: t.foreignLanguage.success,
+        description: t.foreignLanguage.deleteSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
-    } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa ngoại ngữ thất bại'
+    } catch (err: any) {
+      const errorMsg = (err?.response?.data?.messageVi || err?.response?.data?.message || t.foreignLanguage.deleteFailed)
       toast({
-        title: 'Lỗi',
+        title: t.foreignLanguage.error,
         description: errorMsg,
         variant: 'destructive',
       })
     }
   }
 
-  if (!data) return null
-
   return (
-    <Dialog open={open}>
-      <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Xác nhận xóa</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.foreignLanguage.confirmDelete}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-gray-700">
-          Bạn có chắc chắn muốn xóa ngoại ngữ <strong>{data.foreign_Language_Name}</strong>?
+          {t.foreignLanguage.deleteMessage} <strong>{data?.foreign_Language_Name}</strong>?
         </p>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            Hủy
+            {t.foreignLanguage.cancel}
           </Button>
           <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.foreignLanguage.deleting : t.foreignLanguage.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

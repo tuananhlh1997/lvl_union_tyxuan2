@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteCertificate } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import type { Certificate } from './api'
 
 interface DeleteCertificateDialogProps {
@@ -13,6 +14,7 @@ interface DeleteCertificateDialogProps {
 }
 
 export default function DeleteCertificateDialog({ open, onOpenChange, onSuccess, data }: DeleteCertificateDialogProps) {
+  const { t, language } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteCertificate()
 
@@ -21,19 +23,21 @@ export default function DeleteCertificateDialog({ open, onOpenChange, onSuccess,
     try {
       await deleteMutation.mutateAsync(data.certificates_ID)
       toast({
-        title: 'Thành công',
-        description: 'Xóa chứng chỉ thành công',
+        title: t.certificates.success,
+        description: t.certificates.deleteSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
-    } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa chứng chỉ thất bại'
-      toast({
-        title: 'Lỗi',
-        description: errorMsg,
-        variant: 'destructive',
-      })
+    } catch (err: any) {
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.certificates.deleteFailed
+      if (errorMsg) {
+        toast({
+          title: t.certificates.error,
+          description: errorMsg,
+          variant: 'destructive',
+        })
+      }
     }
   }
 
@@ -43,17 +47,17 @@ export default function DeleteCertificateDialog({ open, onOpenChange, onSuccess,
     <Dialog open={open}>
       <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Xác nhận xóa</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.certificates.confirmDelete}</DialogTitle>
         </DialogHeader>
         <p className="text-sm text-gray-700">
-          Bạn có chắc chắn muốn xóa chứng chỉ <strong>{data.certificates_Name}</strong>?
+          {t.certificates.deleteMessage} <strong>{data.certificates_Name}</strong>?
         </p>
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            Hủy
+            {t.certificates.cancel}
           </Button>
           <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
-            {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
+            {deleteMutation.isPending ? t.certificates.deleting : t.certificates.delete}
           </Button>
         </DialogFooter>
       </DialogContent>

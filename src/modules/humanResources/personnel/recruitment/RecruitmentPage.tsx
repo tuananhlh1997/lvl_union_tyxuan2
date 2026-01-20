@@ -6,20 +6,18 @@ import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE, ColumnSelector } from '@/shared/components'
 import { useRecruitments, useConfirmRecruitment } from './hooks'
 import { useColumnVisibility } from '@/shared/hooks'
+import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
+import { useSessionStorage } from '@/shared/useSessionStorage'
 import { checkPersonWorkingApi, checkBlacklistApi, type PersonWorkingResponse } from './api'
 import type { Recruitment } from './api'
 import AddRecruitmentDialog from './AddRecruitmentDialog'
 import DeleteRecruitmentDialog from './DeleteRecruitmentDialog'
+import WorkingPersonDialog from './WorkingPersonDialog'
+import BlacklistAlertDialog from './BlacklistAlertDialog'
 import { PersonInfoDialog } from './PersonInfoDialog'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import ConfirmedRecruitmentTab from './ConfirmedRecruitmentTab'
+import PreviewTab from './PreviewTab'
+import type { RecruitmentPreview } from './supabase'
 
 const ITEMS_PER_PAGE = 50
 
@@ -64,11 +62,13 @@ const InterviewResultBadge = ({ value }: { value?: string }) => {
 
 export default function RecruitmentPage() {
   const { toast } = useToast()
-  const [fromDate, setFromDate] = useState(() => new Date().toISOString().split('T')[0])
-  const [toDate, setToDate] = useState(() => new Date().toISOString().split('T')[0])
+  const { data: permissions } = useCurrentUserPermissions('NS-NS-TD')
+  const [activeTab, setActiveTab] = useSessionStorage('recruitment_activeTab', 'preview')
+  const [fromDate, setFromDate] = useSessionStorage('recruitment_fromDate', new Date().toISOString().split('T')[0])
+  const [toDate, setToDate] = useSessionStorage('recruitment_toDate', new Date().toISOString().split('T')[0])
   const [searchParams, setSearchParams] = useState({
-    fromDate: new Date().toISOString().split('T')[0],
-    toDate: new Date().toISOString().split('T')[0]
+    fromDate: fromDate,
+    toDate: toDate
   })
   const [showAddDialog, setShowAddDialog] = useState(false)
   const [qrInput, setQrInput] = useState('')
@@ -86,9 +86,17 @@ export default function RecruitmentPage() {
   const confirmMutation = useConfirmRecruitment()
   const gridRef = useRef<any>(null)
   
-  const { data: recruitments = [], isLoading } = useRecruitments(searchParams)
+  const { data: recruitments = [], isLoading, refetch } = useRecruitments(searchParams)
 
-  // Auto-submit when QR data is pasted
+  const canExport = permissions?.can_Export ?? false
+  const canAdd = permissions?.can_Add ?? false
+  const canEdit = permissions?.can_Edit ?? false
+  const canDelete = permissions?.can_Delete ?? false
+
+  useEffect(() => {
+    setSearchParams({ fromDate, toDate })
+  }, [])
+
   useEffect(() => {
     if (qrInput.includes('|') && qrInput.split('|').length >= 7) {
       const parts = qrInput.split('|')
@@ -112,7 +120,6 @@ export default function RecruitmentPage() {
     }
   }, [qrInput])
 
-  // Check CCCD when entered
   useEffect(() => {
     if (cccdInput.includes('|') && cccdInput.split('|').length >= 7) {
       const parts = cccdInput.split('|')
@@ -163,7 +170,7 @@ export default function RecruitmentPage() {
 
   const handleEditClick = (recruitment: Recruitment) => {
     setPrefilledData(recruitment)
-    setIsEditing(true)
+    setIsEditing(!recruitment.confirm)
     setShowAddDialog(true)
   }
 
@@ -173,6 +180,15 @@ export default function RecruitmentPage() {
   }
 
   const handleConfirmClick = async (recruitment: Recruitment) => {
+    if (!recruitment.confirm && (!recruitment.ngayPv || !recruitment.ngayDiLamChinhThuc)) {
+      toast({
+        title: 'Cảnh báo',
+        description: 'Phải có ngày phỏng vấn và ngày đi làm mới được xác nhận',
+        variant: 'destructive',
+      })
+      return
+    }
+    
     try {
       await confirmMutation.mutateAsync({
         id: recruitment.id,
@@ -196,14 +212,11 @@ export default function RecruitmentPage() {
   const handleConfirmSelected = async () => {
     if (!gridRef.current) return
     
-    const selectedNodes = gridRef.current.getSelectedNodes() || []
-    const selectedData = selectedNodes
-      .map((node: any) => node.data)
-      .filter((data: Recruitment) => !data.confirm)
+    const selectedRows = gridRef.current.getSelectedRows()
 
-    if (selectedData.length === 0) {
+    if (selectedRows.length === 0) {
       toast({
-        title: 'Thông báo',
+        title: 'Thông báo', 
         description: 'Không có hồ sơ nào để xác nhận',
         variant: 'default',
       })
@@ -212,13 +225,13 @@ export default function RecruitmentPage() {
 
     try {
       await Promise.all(
-        selectedData.map((r: Recruitment) =>
+        selectedRows.map((r: Recruitment) =>
           confirmMutation.mutateAsync({ id: r.id, isConfirmed: true })
         )
       )
       toast({
         title: 'Thành công',
-        description: `Xác nhận ${selectedData.length} hồ sơ thành công`,
+        description: `Xác nhận ${selectedRows.length} hồ sơ thành công`,
         variant: 'success',
       })
       gridRef.current.deselectAll()
@@ -232,6 +245,26 @@ export default function RecruitmentPage() {
       })
     }
   }
+
+  const headerComponent = useMemo(() => {
+    return () => {
+      return selectedCount > 0 ? (
+        <div className="flex items-center justify-center gap-2">
+          <span className="text-sm font-medium">{selectedCount}</span>
+          <Button
+            onClick={handleConfirmSelected}
+            size="sm"
+            className="!px-2 !py-1 !h-6 !text-xs !bg-green-600 hover:!bg-green-700"
+            disabled={confirmMutation.isPending}
+          >
+            Xác nhận
+          </Button>
+        </div>
+      ) : (
+        <span>Thao tác</span>
+      )
+    }
+  }, [selectedCount, confirmMutation.isPending])
 
   const parseQRData = (data: string) => {
     const parts = data.trim().split('|')
@@ -321,58 +354,51 @@ export default function RecruitmentPage() {
 
   const columnVisibility = useColumnVisibility({ defaultVisibleColumns })
 
+  // Hàm kiểm tra row có thể chọn được không
+  const isRowSelectable = (params: any) => {
+    const data = params.data || params
+    return !data?.confirm && 
+           data?.ketQuaPhongVan === 'Đạt' && 
+           !!data?.ngayPv && 
+           !!data?.ngayDiLamChinhThuc
+  }
+
   const columns: ColDef[] = useMemo(() => [
     {
-      headerName: '',
-      width: 50,
+      headerName: 'STT',
+      width: 70,
       pinned: 'left',
-      filter: false,
-      checkboxSelection: (params: any) => !params.data?.confirm,
-      headerCheckboxSelection: true,
-      headerCheckboxSelectionFilteredOnly: true,
-      resizable: false,
-      cellClass: 'ag-center-aligned',
-      headerClass: 'ag-center-aligned',
-      suppressRowClickSelection: true,
+      lockPosition: 'left',
+      valueGetter: (params) => (params.node?.rowIndex || 0) + 1,
+      cellStyle: { textAlign: 'center' }
     },
     {
       headerName: 'Thao tác',
-      width: 200,
+      width: 120,
       pinned: 'left',
+      lockPosition: 'left',
       cellClass: 'ag-center-aligned',
       headerClass: 'ag-center-aligned',
-      headerComponent: () => {
-        return selectedCount > 0 ? (
-          <div className="flex items-center justify-center gap-2">
-            <span className="text-sm font-medium">{selectedCount}</span>
-            <Button
-              onClick={handleConfirmSelected}
-              size="sm"
-              className="!px-2 !py-1 !h-6 !text-xs !bg-green-600 hover:!bg-green-700"
-              disabled={confirmMutation.isPending}
-            >
-              Xác nhận
-            </Button>
-          </div>
-        ) : (
-          <span>Thao tác</span>
-        )
-      },
+      headerComponent: headerComponent,
       cellRenderer: (params: any) => (
         <div className="flex items-center justify-center gap-1">
           <button
             onClick={() => handleConfirmClick(params.data)}
-            className="p-1 rounded hover:bg-green-100 cursor-pointer"
+            disabled={confirmMutation.isPending || params.data.ketQuaPhongVan !== 'Đạt' || params.data.daChuyen || (!params.data.confirm && (!params.data.ngayPv || !params.data.ngayDiLamChinhThuc))}
+            className={`px-1.5 py-0.5 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
+              params.data.confirm 
+                ? 'bg-green-500 hover:bg-green-600' 
+                : 'bg-blue-500 hover:bg-blue-600'
+            }`}
             title={params.data.confirm ? 'Bỏ xác nhận' : 'Xác nhận'}
-            disabled={confirmMutation.isPending}
           >
             {params.data.confirm ? (
-              <svg className="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
+              <svg className="w-3.5 h-3.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
               </svg>
             ) : (
-              <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v8m4-4H8" />
+              <svg className="w-3.5 h-3.5 text-white" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" clipRule="evenodd" />
               </svg>
             )}
           </button>
@@ -387,7 +413,8 @@ export default function RecruitmentPage() {
           </button>
           <button
             onClick={() => handleDeleteClick(params.data)}
-            className="p-1 rounded hover:bg-red-100 cursor-pointer"
+            disabled={params.data.confirm}
+            className="p-1 rounded hover:bg-red-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             title="Xóa"
           >
             <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -397,14 +424,7 @@ export default function RecruitmentPage() {
         </div>
       ) as any,
     },
-    {
-      headerName: 'STT',
-      width: 80,
-      pinned: 'left',
-      valueGetter: (params) => (params.node?.rowIndex || 0) + 1,
-      cellStyle: { textAlign: 'center' }
-    },
-    { field: 'soThe', headerName: 'Số thẻ', width: 100, pinned: 'left', filter: true },
+    { field: 'soThe', headerName: 'Số thẻ', width: 100, pinned: 'left', filter: true, hide: true },
     { field: 'id', headerName: 'Mã HS', width: 120, pinned: 'left', filter: true },
     {
       field: 'ngayPv',
@@ -418,6 +438,8 @@ export default function RecruitmentPage() {
       headerName: 'KQ Phỏng vấn',
       pinned: 'left',
       width: 120,
+      cellClass: 'ag-center-aligned',
+      headerClass: 'ag-center-aligned',
       cellRenderer: (params: any) => <InterviewResultBadge value={params.value} />
     },
     { field: 'loaiCongViec', headerName: 'Loại CV', pinned: 'left', width: 150 },
@@ -460,7 +482,7 @@ export default function RecruitmentPage() {
     { field: 'trangThai', headerName: 'Trạng thái', width: 150 },
     { field: 'tayNghe', headerName: 'Tay nghề', width: 150 },
     { field: 'phongVanKhac', headerName: 'PV khác', width: 200 },
-    { field: 'ketQuaHoSo', headerName: 'KQ Hồ sơ', width: 120 },
+    { field: 'ketQuaHoSo', headerName: 'KQ Hồ sơ', width: 120, hide: true },
     { field: 'noiDungBoSung', headerName: 'ND Bổ sung', width: 200 },
     {
       field: 'ngayHenPhongVan',
@@ -499,175 +521,256 @@ export default function RecruitmentPage() {
       field: 'daChuyen',
       headerName: 'Đã chuyển',
       width: 100,
+      hide: true,
       valueFormatter: (params) => params.value ? 'Có' : 'Không'
     },
-  ], [confirmMutation.isPending, selectedCount, handleConfirmSelected])
+  ], [confirmMutation.isPending, selectedCount, headerComponent])
 
   return (
     <>
       <style>{TABLE_HEADER_STYLE}</style>
       <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
-        <div className="flex justify-between items-center mb-1 gap-2">
-          <div className="flex gap-3 items-center">
-            <ColumnSelector
-              columns={columns}
-              visibleColumns={columnVisibility.visibleColumns}
-              onToggleColumn={columnVisibility.toggleColumn}
-              showSidebar={columnVisibility.showColumnSidebar}
-              sidebarRef={columnVisibility.sidebarRef}
-              buttonRef={columnVisibility.buttonRef}
-              onToggleSidebar={columnVisibility.setShowColumnSidebar}
-            />
-            <div className="flex gap-1">
-              <Button
-                onClick={handleSearch}
-                size="sm"
-                className="!px-2 !py-1 !h-8 !min-h-8 !min-w-[85px] !text-xs !bg-blue-600 hover:!bg-blue-700 !text-white"
-              >
-                <Search className="h-3.5 w-3.5 mr-1" />
-                Tìm kiếm
-              </Button>
-            </div>
-            <label className="text-xs whitespace-nowrap">Từ ngày:</label>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="px-2 py-1 border border-gray-300 rounded text-xs h-[27px]"
-            />
-            <label className="text-xs whitespace-nowrap">Đến ngày:</label>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="px-2 py-1 border border-gray-300 rounded text-xs h-[27px]"
-            />
-            <label className="text-xs whitespace-nowrap">Quét CCCD:</label>
-            <input
-              type="text"
-              value={cccdInput}
-              onChange={(e) => setCccdInput(e.target.value)}
-              placeholder="Nhập CCCD hoặc quét mã QR"
-              className="px-3 py-1 border border-gray-300 rounded text-xs h-[27px] w-64 focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400"
-            />
-            <div className="flex items-center gap-4 ml-4 pl-4 border-l border-gray-300">
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 bg-red-100 border border-red-300"></div>
-                <span className="text-xs">Đã xác nhận</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 bg-white border border-gray-300"></div>
-                <span className="text-xs">Chưa xác nhận</span>
-              </div>
-            </div>
-          </div>
-          <div className="flex gap-1.5 items-center">
-            <Button
-              onClick={() => setShowAddDialog(true)}
-              size="sm"
-              className="!px-2 !py-1 !h-8 !text-xs !bg-blue-600 hover:!bg-blue-700 !text-white"
+        <div className="relative mb-2 px-0.5">
+          <div className="flex gap-4 border-b-2 border-gray-200">
+            <button
+              onClick={() => setActiveTab('preview')}
+              className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${
+                activeTab === 'preview' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
+              }`}
             >
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              Thêm
-            </Button>
-            <Button
-              onClick={() => {}}
-              size="sm"
-              className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
+              <span className="flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                Hàng chờ
+              </span>
+              {activeTab === 'preview' && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-t" />
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab('all')}
+              className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${
+                activeTab === 'all' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
+              }`}
             >
-              <Download className="h-3.5 w-3.5 mr-1" />
-              Xuất Excel
-            </Button>
+              <span className="flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                Tất cả hồ sơ
+              </span>
+              {activeTab === 'all' && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-t" />
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab('confirmed')}
+              className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${
+                activeTab === 'confirmed' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              <span className="flex items-center gap-1.5">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                Đã xác nhận
+              </span>
+              {activeTab === 'confirmed' && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-t" />
+              )}
+            </button>
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-            <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
-            </div>
-          </div>
-        ) : (
-          <StandardDataTable
-            columnDefs={columns}
-            rowData={recruitments}
-            paginationPageSize={ITEMS_PER_PAGE}
-            enableCellTextSelection={true}
-            ensureDomOrder={true}
-            rowSelection="multiple"
-            suppressRowClickSelection={true}
-            onGridReady={(params) => {
-              gridRef.current = params.api
-              
-              params.api.addEventListener('selectionChanged', () => {
-                const selectedNodes = params.api.getSelectedNodes()
-                const validSelected = selectedNodes.filter((node: any) => !node.data?.confirm)
-                setSelectedCount(validSelected.length)
-              })
-            }}
-            getRowStyle={(params) => {
-              if (params.data?.confirm) {
-                return { backgroundColor: '#fee2e2', color: '#991b1b' }
+        {activeTab === 'preview' ? (
+          <PreviewTab 
+            isActive={activeTab === 'preview'}
+            onTransferToMain={(dataList: RecruitmentPreview[]) => {
+              if (dataList.length === 1) {
+                const data = dataList[0]
+                const mapped = {
+                  hoTen: data.person_name || '',
+                  ngaySinh: data.birthday || '',
+                  gioiTinh: data.gender || '',
+                  honNhan: data.marriage || '',
+                  soCon: data.number_children?.toString() || '',
+                  cccd: data.cccd || '',
+                  cmnd: data.cmnd || '',
+                  ngayCap: data.date_range || '',
+                  noiCap: data.id_place || '',
+                  diaChi: data.home_address || '',
+                  queQuan: data.address_live || '',
+                  soNha: data.number_house || '',
+                  tinhQQ: data.provinces_id_qq || '',
+                  huyenQQ: data.district_id_qq || '',
+                  xaQQ: data.ward_id_qq || '',
+                  tinhTT: data.provinces_id_tt || '',
+                  huyenTT: data.district_id_tt || '',
+                  xaTT: data.ward_id_tt || '',
+                  tinhQQ_Moi: data.provinces_id_qq_new || '',
+                  xaQQ_Moi: data.ward_id_qq_new || '',
+                  tinhTT_Moi: data.provinces_id_tt_new || '',
+                  xaTT_Moi: data.ward_id_tt_new || '',
+                  hocVan: data.education || '',
+                  loaiDt: data.type_phone || '',
+                  sdt: data.phone || '',
+                  dtdd: data.mobile_phone || '',
+                  kenhTuyenDung: data.recruitment_channel || '',
+                  ghiChu: data.remark || ''
+                } as Partial<Recruitment>
+                setPrefilledData(mapped)
+                setShowAddDialog(true)
+              } else {
+                toast({
+                  title: 'Thông báo',
+                  description: `Chức năng chuyển nhiều bản ghi sẽ được cập nhật sau`,
+                  variant: 'default'
+                })
               }
-              return undefined
             }}
-            isRowSelectable={(params: any) => !params.data?.confirm}
           />
-        )}
+        ) : activeTab === 'all' ? (
+          <>
+            <div className="flex justify-between items-center mb-1 gap-2">
+              <div className="flex gap-3 items-center">
+                <ColumnSelector
+                  columns={columns}
+                  visibleColumns={columnVisibility.visibleColumns}
+                  onToggleColumn={columnVisibility.toggleColumn}
+                  showSidebar={columnVisibility.showColumnSidebar}
+                  sidebarRef={columnVisibility.sidebarRef}
+                  buttonRef={columnVisibility.buttonRef}
+                  onToggleSidebar={columnVisibility.setShowColumnSidebar}
+                />
+                <div className="flex gap-1">
+                  <Button
+                    onClick={handleSearch}
+                    size="sm"
+                    className="!px-2 !py-1 !h-8 !min-h-8 !min-w-[85px] !text-xs !bg-blue-600 hover:!bg-blue-700 !text-white"
+                  >
+                    <Search className="h-3.5 w-3.5 mr-1" />
+                    Tìm kiếm
+                  </Button>
+                </div>
+                <label className="text-xs whitespace-nowrap">Từ ngày:</label>
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="px-2 py-1 border border-gray-300 rounded text-xs h-[27px]"
+                />
+                <label className="text-xs whitespace-nowrap">Đến ngày:</label>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="px-2 py-1 border border-gray-300 rounded text-xs h-[27px]"
+                />
+                <label className="text-xs whitespace-nowrap">Quét CCCD:</label>
+                <input
+                  type="text"
+                  value={cccdInput}
+                  onChange={(e) => setCccdInput(e.target.value)}
+                  placeholder="Nhập CCCD hoặc quét mã QR"
+                  className="px-3 py-1 border border-gray-300 rounded text-xs h-[27px] w-64 focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400"
+                />
+                <div className="flex items-center gap-4 ml-4 pl-4 border-l border-gray-300">
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 bg-red-100 border border-red-300"></div>
+                    <span className="text-xs">Đã xác nhận</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-4 h-4 bg-white border border-gray-300"></div>
+                    <span className="text-xs">Chưa xác nhận</span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex gap-1.5 items-center">
+                <Button
+                  onClick={() => setShowAddDialog(true)}
+                  size="sm"
+                  className="!px-2 !py-1 !h-8 !text-xs !bg-blue-600 hover:!bg-blue-700 !text-white"
+                  disabled={!canAdd}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Thêm
+                </Button>
+                <Button
+                  onClick={() => {}}
+                  size="sm"
+                  className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
+                  disabled={!canExport}
+                >
+                  <Download className="h-3.5 w-3.5 mr-1" />
+                  Xuất Excel
+                </Button>
+              </div>
+            </div>
+
+            {isLoading ? (
+              <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
+                <div className="flex items-center justify-center h-full text-gray-500">
+                  <p>Đang tải...</p>
+                </div>
+              </div>
+            ) : (
+              <StandardDataTable
+                columnDefs={columns}
+                rowData={recruitments}
+                paginationPageSize={ITEMS_PER_PAGE}
+                enableCellTextSelection={true}
+                ensureDomOrder={true}
+                getRowId={(params) => params.data.id}
+                rowSelection={{
+                  mode: 'multiRow',
+                  checkboxes: true,
+                  headerCheckbox: true,
+                  enableClickSelection: false,
+                  isRowSelectable: isRowSelectable,
+                  hideDisabledCheckboxes: false
+                }}
+                selectionColumnDef={{
+                  width: 50,
+                  pinned: 'left',
+                  lockPosition: 'left',
+                  cellClass: 'ag-center-aligned',
+                  headerClass: 'ag-center-aligned'
+                }}
+                onGridReady={(params) => {
+                  gridRef.current = params.api
+                }}
+                onSelectionChanged={(params) => {
+                  const selectedRows = params.api.getSelectedRows()
+                  setSelectedCount(selectedRows.length)
+                }}
+                getRowStyle={(params) => {
+                  if (params.data?.confirm) {
+                    return { backgroundColor: '#fee2e2', color: '#991b1b' }
+                  }
+                  return undefined
+                }}
+              />
+            )}
+            </>
+        ) : activeTab === 'confirmed' ? (
+          <ConfirmedRecruitmentTab recruitments={recruitments} isLoading={isLoading} onRefresh={refetch} />
+        ) : null}
       </div>
 
-      <AlertDialog open={showBlacklistAlert} onOpenChange={setShowBlacklistAlert}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cảnh báo</AlertDialogTitle>
-            <AlertDialogDescription>
-              Nhân sự trong danh sách đen
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <p className="text-sm text-red-600 font-medium">
-            Không thể tiếp tục tuyển dụng
-          </p>
-          <div className="flex justify-end">
-            <AlertDialogAction onClick={() => setShowBlacklistAlert(false)}>
-              Đóng
-            </AlertDialogAction>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
+      <BlacklistAlertDialog
+        open={showBlacklistAlert}
+        onOpenChange={setShowBlacklistAlert}
+      />
 
-      <AlertDialog open={showWorkingAlert} onOpenChange={setShowWorkingAlert}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cảnh báo</AlertDialogTitle>
-            <AlertDialogDescription>
-              Nhân sự đang làm việc
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-2 text-sm">
-            <p><strong>Mã:</strong> {workingPerson?.person_ID}</p>
-            <p><strong>Tên:</strong> {workingPerson?.person_Name}</p>
-            <p><strong>Phòng ban:</strong> {workingPerson?.department_Current}</p>
-            <p><strong>Ngày vào:</strong> {workingPerson?.date_Come_In ? new Date(workingPerson.date_Come_In).toLocaleDateString('vi-VN') : ''}</p>
-          </div>
-          <div className="flex justify-end gap-2">
-            <AlertDialogCancel onClick={() => setShowWorkingAlert(false)}>
-              Hủy
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                const parsed = parseQRData(cccdInput)
-                if (parsed) {
-                  setPrefilledData(parsed)
-                  setCccdInput('')
-                  setShowAddDialog(true)
-                }
-                setShowWorkingAlert(false)
-              }}>
-              Tiếp tục
-            </AlertDialogAction>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
+      <WorkingPersonDialog
+        open={showWorkingAlert}
+        onOpenChange={setShowWorkingAlert}
+        data={workingPerson}
+        onContinue={() => {
+          const parsed = parseQRData(cccdInput)
+          if (parsed) {
+            setPrefilledData(parsed)
+            setCccdInput('')
+            setShowAddDialog(true)
+          }
+          setShowWorkingAlert(false)
+        }}
+      />
 
       <AddRecruitmentDialog
         open={showAddDialog}
@@ -679,8 +782,9 @@ export default function RecruitmentPage() {
           }
         }}
         onSuccess={handleSearch}
-        prefilledData={prefilledData}
+        prefilledData={prefilledData} 
         isEditing={isEditing}
+        readonly={prefilledData?.confirm}
       />
 
       <DeleteRecruitmentDialog

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateCertificate } from './hooks'
 import { useAuthStore } from '@/modules/auth/authStore'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface EditCertificateDialogProps {
   open: boolean
@@ -14,6 +15,7 @@ interface EditCertificateDialogProps {
 }
 
 export default function EditCertificateDialog({ open, onOpenChange, onSuccess, data }: EditCertificateDialogProps) {
+  const { t, language } = useLanguage()
   const { toast } = useToast()
   const updateCertificateMutation = useUpdateCertificate()
   const user = useAuthStore((s) => s.user)
@@ -29,15 +31,14 @@ export default function EditCertificateDialog({ open, onOpenChange, onSuccess, d
         remark: data.remark || '',
       })
       setFieldErrors({})
-      updateCertificateMutation.reset()
       setTimeout(() => certificateIdInputRef.current?.focus(), 0)
     }
   }, [data, open])
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.certificates_ID.trim()) errors.certificates_ID = 'Mã chứng chỉ không được bỏ trống'
-    if (!formData.certificates_Name.trim()) errors.certificates_Name = 'Tên chứng chỉ không được bỏ trống'
+    if (!formData.certificates_ID.trim()) errors.certificates_ID = t.certificates.certificateCode + ' ' + t.auth.fillAllFields.split(' ')[2]
+    if (!formData.certificates_Name.trim()) errors.certificates_Name = t.certificates.certificateName + ' ' + t.auth.fillAllFields.split(' ')[2]
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -55,19 +56,21 @@ export default function EditCertificateDialog({ open, onOpenChange, onSuccess, d
         },
       })
       toast({
-        title: 'Thành công',
-        description: 'Cập nhật chứng chỉ thành công',
+        title: t.certificates.success,
+        description: t.certificates.updateSuccess,
         variant: 'success',
       })
       onOpenChange(false)
       onSuccess()
-    } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Cập nhật chứng chỉ thất bại'
-      toast({
-        title: 'Lỗi',
-        description: errorMsg,
-        variant: 'destructive',
-      })
+    } catch (err: any) {
+      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.certificates.updateFailed
+      if (errorMsg) {
+        toast({
+          title: t.certificates.error,
+          description: errorMsg,
+          variant: 'destructive',
+        })
+      }
     }
   }
 
@@ -77,26 +80,26 @@ export default function EditCertificateDialog({ open, onOpenChange, onSuccess, d
     <Dialog open={open}>
       <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Sửa Chứng Chỉ</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.certificates.editCertificate}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Chứng Chỉ <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.certificates.certificateCode}<span className="text-red-500">*</span></label>
             <input
               ref={certificateIdInputRef}
               type="text"
-              placeholder="Mã chứng chỉ"
+              placeholder={t.certificates.certificateCode}
               value={formData.certificates_ID}
               disabled
               className="w-full px-2 py-1.5 border rounded text-xs bg-gray-100 text-gray-500 cursor-not-allowed border-gray-300"
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Chứng Chỉ <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.certificates.certificateName}<span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Tên chứng chỉ"
+              placeholder={t.certificates.certificateName}
               value={formData.certificates_Name}
               onChange={(e) => {
                 setFormData({ ...formData, certificates_Name: e.target.value })
@@ -111,10 +114,10 @@ export default function EditCertificateDialog({ open, onOpenChange, onSuccess, d
             {fieldErrors.certificates_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.certificates_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ghi Chú</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.certificates.remark}</label>
             <input
               type="text"
-              placeholder="Ghi chú"
+              placeholder={t.certificates.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
               className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
@@ -126,10 +129,10 @@ export default function EditCertificateDialog({ open, onOpenChange, onSuccess, d
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.certificates.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={updateCertificateMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updateCertificateMutation.isPending ? 'Đang cập nhật...' : 'Cập nhật'}
+            {updateCertificateMutation.isPending ? t.certificates.updating : t.certificates.update}
           </Button>
         </DialogFooter>
       </DialogContent>

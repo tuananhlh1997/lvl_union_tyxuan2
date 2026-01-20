@@ -4,6 +4,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateJob } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 
 interface AddJobDialogProps {
@@ -13,6 +14,7 @@ interface AddJobDialogProps {
 }
 
 export default function AddJobDialog({ open, onOpenChange, onSuccess }: AddJobDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const createJobMutation = useCreateJob()
   const user = useAuthStore((s) => s.user)
@@ -33,8 +35,8 @@ export default function AddJobDialog({ open, onOpenChange, onSuccess }: AddJobDi
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.job_Serial_Key.trim()) errors.job_Serial_Key = 'Mã công việc không được bỏ trống'
-    if (!formData.job_Name.trim()) errors.job_Name = 'Tên công việc không được bỏ trống'
+    if (!formData.job_Serial_Key.trim()) errors.job_Serial_Key = t.job.codeRequired
+    if (!formData.job_Name.trim()) errors.job_Name = t.job.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -53,8 +55,8 @@ export default function AddJobDialog({ open, onOpenChange, onSuccess }: AddJobDi
         user_Serial_Key: user?.user_ID || '',
       })
       toast({
-        title: 'Thành công',
-        description: 'Thêm công việc thành công',
+        title: t.job.success,
+        description: t.job.addSuccess,
         variant: 'success',
       })
       onOpenChange(false)
@@ -62,10 +64,10 @@ export default function AddJobDialog({ open, onOpenChange, onSuccess }: AddJobDi
       setFormData({ job_Serial_Key: '', job_Name: '', remark: '', job_Toxic: false, job_status: true, indirect: false, job_Hide: false })
       setRadioValue('direct')
       setFieldErrors({})
-    } catch (err) {
-      const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm công việc thất bại'
+    } catch (err: any) {
+      const errorMsg = (err?.response?.data?.messageVi || err?.response?.data?.message || t.job.addFailed)
       toast({
-        title: 'Lỗi',
+        title: t.job.error,
         description: errorMsg,
         variant: 'destructive',
       })
@@ -76,16 +78,16 @@ export default function AddJobDialog({ open, onOpenChange, onSuccess }: AddJobDi
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm p-3">
         <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">Thêm Công Việc</DialogTitle>
+          <DialogTitle className="text-base font-bold">{t.job.add} {t.job.title}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Mã Công Việc <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.job.code} <span className="text-red-500">*</span></label>
             <input
               ref={jobIdInputRef}
               type="text"
-              placeholder="Mã công việc"
+              placeholder={t.job.code}
               value={formData.job_Serial_Key}
               onChange={(e) => {
                 setFormData({ ...formData, job_Serial_Key: e.target.value })
@@ -96,10 +98,10 @@ export default function AddJobDialog({ open, onOpenChange, onSuccess }: AddJobDi
             {fieldErrors.job_Serial_Key && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.job_Serial_Key}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Tên Công Việc <span className="text-red-500">*</span></label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.job.name} <span className="text-red-500">*</span></label>
             <input
               type="text"
-              placeholder="Tên công việc"
+              placeholder={t.job.name}
               value={formData.job_Name}
               onChange={(e) => {
                 setFormData({ ...formData, job_Name: e.target.value })
@@ -110,17 +112,17 @@ export default function AddJobDialog({ open, onOpenChange, onSuccess }: AddJobDi
             {fieldErrors.job_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.job_Name}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Ghi Chú</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.job.remark}</label>
             <input
               type="text"
-              placeholder="Ghi chú"
+              placeholder={t.job.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
               className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
             />
           </div>
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">Loại Công Việc</label>
+            <label className="text-xs font-medium block mb-1 text-gray-700">{t.job.jobType}</label>
             <RadioGroup value={radioValue} onValueChange={(value) => {
               setRadioValue(value)
               setFormData({
@@ -131,21 +133,21 @@ export default function AddJobDialog({ open, onOpenChange, onSuccess }: AddJobDi
             }}>
               <div className="flex items-center gap-2">
                 <RadioGroupItem value="direct" id="direct" />
-                <label htmlFor="direct" className="text-xs font-medium text-gray-700">Trực Tiếp</label>
+                <label htmlFor="direct" className="text-xs font-medium text-gray-700">{t.job.direct}</label>
               </div>
               <div className="flex items-center gap-2">
                 <RadioGroupItem value="indirect" id="indirect" />
-                <label htmlFor="indirect" className="text-xs font-medium text-gray-700">Gián Tiếp</label>
+                <label htmlFor="indirect" className="text-xs font-medium text-gray-700">{t.job.indirect}</label>
               </div>
             </RadioGroup>
           </div>
           <div className="flex items-center gap-2">
             <input type="checkbox" id="job_Toxic" checked={formData.job_Toxic} onChange={(e) => setFormData({ ...formData, job_Toxic: e.target.checked })} className="w-4 h-4 rounded bg-white border-gray-300 border" />
-            <label htmlFor="job_Toxic" className="text-xs font-medium text-gray-700">Độc Hại</label>
+            <label htmlFor="job_Toxic" className="text-xs font-medium text-gray-700">{t.job.toxic}</label>
           </div>
           <div className="flex items-center gap-2">
             <input type="checkbox" id="job_Hide" checked={formData.job_Hide} onChange={(e) => setFormData({ ...formData, job_Hide: e.target.checked })} className="w-4 h-4 rounded bg-white border-gray-300 border" />
-            <label htmlFor="job_Hide" className="text-xs font-medium text-gray-700">Không Sử Dụng</label>
+            <label htmlFor="job_Hide" className="text-xs font-medium text-gray-700">{t.job.notUsed}</label>
           </div>
         </div>
         <DialogFooter className="gap-2 pt-2">
@@ -153,10 +155,10 @@ export default function AddJobDialog({ open, onOpenChange, onSuccess }: AddJobDi
             e.stopPropagation()
             onOpenChange(false)
           }} className="!h-8 !text-xs">
-            Hủy
+            {t.job.cancel}
           </Button>
           <Button size="sm" onClick={handleSubmit} disabled={createJobMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createJobMutation.isPending ? 'Đang thêm...' : 'Thêm'}
+            {createJobMutation.isPending ? t.job.adding : t.job.add}
           </Button>
         </DialogFooter>
       </DialogContent>

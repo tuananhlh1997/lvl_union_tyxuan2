@@ -7,6 +7,7 @@ import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
 import { useVacations, useExportVacationsExcel } from './hooks'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import AddVacationDialog from './AddVacationDialog'
 import EditVacationDialog from './EditVacationDialog'
@@ -16,6 +17,7 @@ const ITEMS_PER_PAGE = 50
 
 export default function VacationPage() {
   const { toast } = useToast()
+  const { language, t } = useLanguage()
   const { data: vacations = [], isLoading, refetch } = useVacations()
   const exportMutation = useExportVacationsExcel()
   const { data: permissions } = useCurrentUserPermissions('DM-LP')
@@ -49,8 +51,8 @@ export default function VacationPage() {
   const handleExportExcel = async () => {
     if (filteredData.length === 0) {
       toast({
-        title: 'Lỗi',
-        description: 'Không có dữ liệu để xuất',
+        title: t.vacation.error,
+        description: t.vacation.noData,
         variant: 'destructive',
       })
       return
@@ -65,14 +67,14 @@ export default function VacationPage() {
       }))
       await exportMutation.mutateAsync(exportData)
       toast({
-        title: 'Thành công',
-        description: 'Xuất Excel thành công',
+        title: t.vacation.success,
+        description: t.vacation.exportSuccess,
         variant: 'success',
       })
     } catch (err) {
       toast({
-        title: 'Lỗi',
-        description: 'Xuất Excel thất bại',
+        title: t.vacation.error,
+        description: t.vacation.exportFailed,
         variant: 'destructive',
       })
     }
@@ -85,7 +87,7 @@ export default function VacationPage() {
 
   const ColumnHeaderComponent = () => (
     <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">Thao tác</span>
+      <span className="text-xs font-bold">{t.vacation.actions}</span>
     </div>
   )
 
@@ -107,12 +109,12 @@ export default function VacationPage() {
         </div>
       ),
     },
-    { field: 'vacation_ID', headerName: 'ID Loại Phép', width: 150, pinned: 'left', filter: true },
-    { field: 'vacation_Name', headerName: 'Tên Loại Phép', width: 250, pinned: 'left', filter: true },
-    { field: 'vacation_Name_CN', headerName: 'Tên Tiếng Trung', width: 200, filter: true },
-    { field: 'salary_Percent', headerName: '% Lương', width: 120, filter: true },
-    { field: 'remark', headerName: 'Ghi Chú', width: 250, filter: true },
-  ], [canEdit, canDelete])
+    { field: 'vacation_ID', headerName: t.vacation.vacationCode, width: 150, pinned: 'left', filter: true },
+    { field: 'vacation_Name', headerName: t.vacation.vacationName, width: 250, pinned: 'left', filter: true },
+    { field: 'vacation_Name_CN', headerName: t.vacation.nameCN, width: 200, filter: true },
+    { field: 'salary_Percent', headerName: t.vacation.salaryPercent, width: 120, filter: true },
+    { field: 'remark', headerName: t.vacation.remark, width: 250, filter: true },
+  ], [canEdit, canDelete, t, language])
 
   return (
     <>
@@ -122,7 +124,7 @@ export default function VacationPage() {
           <div className="flex gap-3 items-center">
             <input
               type="text"
-              placeholder="Tìm theo ID, tên loại phép..."
+              placeholder={t.vacation.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
@@ -136,7 +138,7 @@ export default function VacationPage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-Thêm
+{t.vacation.add}
             </Button>
             <Button
               onClick={handleExportExcel}
@@ -145,7 +147,7 @@ Thêm
               disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? 'Đang xuất...' : 'Xuất Excel'}
+{exportMutation.isPending ? t.vacation.exporting : t.vacation.export}
             </Button>
           </div>
         </div>
@@ -153,7 +155,7 @@ Thêm
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
             <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
+              <p>{t.vacation.loading}</p>
             </div>
           </div>
         ) : (
