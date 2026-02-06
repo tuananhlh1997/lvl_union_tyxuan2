@@ -4,6 +4,9 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 const path = require('path');
 const compression = require('compression');
 const fs = require('fs');
+const http = require('http');
+const https = require('https');
+
 
 // Load environment variables for local dev
 if (process.env.NODE_ENV !== 'production') {
@@ -55,7 +58,8 @@ console.log(`[Config] Proxying API to: ${BACKEND_URL}`);
 
 // Enable CORS
 app.use(cors());
-app.use(express.json()); // Support JSON body for rollback API
+// app.use(express.json()); // MOVED: Body parser must be after proxy to avoid consuming streams
+
 
 // Metrics endpoint
 app.get('/metrics', async (req, res) => {
@@ -68,18 +72,39 @@ app.get('/metrics', async (req, res) => {
 // Enable gzip compression
 app.use(compression());
 
+
+
+// Proxy requests for Auth Server (Login/Refresh) to specific IP
+app.use('/api/auth-server', createProxyMiddleware({
+    target: 'http://192.168.61.94:5021',
+    changeOrigin: true,
+    pathRewrite: (path, req) => {
+        return '/api/auth-server' + path;
+    },
+
+    onProxyReq: (proxyReq, req, res) => {
+        console.log(`[AuthProxy] ${req.method} ${req.originalUrl} -> http://192.168.61.94:5021${proxyReq.path}`);
+    },
+    onError: (err, req, res) => {
+        console.error('[AuthProxy Error]', err);
+        res.status(500).send('Auth Proxy Error');
+    }
+}));
+
 // Proxy requests starting with /api to backend
 app.use('/api', createProxyMiddleware({
+
     target: BACKEND_URL,
     changeOrigin: true,
+    secure: false, // Allow self-signed certs on backend
     pathRewrite: (path, req) => {
         // Express đã strip prefix '/api' khỏi req.url
         // Chúng ta cần thêm lại '/api' khi gửi tới backend
         return '/api' + path;
     },
     onProxyReq: (proxyReq, req, res) => {
-        apiRequests.inc(); // Count API requests
-        console.log(`[Proxy] ${req.method} ${req.originalUrl} -> ${BACKEND_URL}${proxyReq.path}`);
+        const targetPath = proxyReq.path;
+        console.log(`[Proxy] ${req.method} ${req.originalUrl} -> ${BACKEND_URL}${targetPath}`);
     },
     onError: (err, req, res) => {
         errorCount.inc();
@@ -87,6 +112,10 @@ app.use('/api', createProxyMiddleware({
         res.status(500).send('Proxy Error');
     }
 }));
+
+
+// Enable JSON body support for internal APIs (Must be AFTER proxy)
+app.use(express.json());
 
 // ============ INTERNAL RELOAD ENDPOINT ============
 // Endpoint này được gọi bởi deploy script để trigger PM2 restart
@@ -248,7 +277,8 @@ app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('X-XSS-Protection', '1; mode=block');
-    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    // res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'); // DISABLED: Only for HTTPS
+
     // Vary header cho proper caching
     res.setHeader('Vary', 'Accept-Encoding');
     next();
@@ -271,7 +301,7 @@ app.use(express.static('dist', {
 }));
 
 // Handle SPA routing: serve index.html for all non-API requests
-app.get('*', (req, res) => {
+app.get(/.*/, (req, res) => {
     // Nếu request không phải API và không phải static file (đã handle ở trên), trả về index.html
     if (req.accepts('html')) {
         res.sendFile(path.join(__dirname, 'dist', 'index.html'));
@@ -280,7 +310,41 @@ app.get('*', (req, res) => {
     }
 });
 
-app.listen(PORT, HOST, () => {
-    console.log(`Server running on http://${HOST}:${PORT}`);
-    console.log(`Environment: ${process.env.NODE_ENV}`);
-});
+// ============ SERVER STARTUP ============
+const PROD_PORT = process.env.PORT || 8386;
+
+// Check for certificates
+const keyPath = path.join(__dirname, 'certs', 'server.key');
+const certPath = path.join(__dirname, 'certs', 'server.crt');
+
+if (fs.existsSync(keyPath) && fs.existsSync(certPath)) {
+    // Start HTTPS Server on PROD_PORT (8386)
+    try {
+        const privateKey = fs.readFileSync(keyPath, 'utf8');
+        const certificate = fs.readFileSync(certPath, 'utf8');
+        const credentials = { key: privateKey, cert: certificate };
+
+        // Create HTTPS server
+        const httpsServer = https.createServer(credentials, app);
+        httpsServer.listen(PROD_PORT, HOST, () => {
+            console.log(`[HTTPS] Server running on https://${HOST}:${PROD_PORT}`);
+        });
+    } catch (e) {
+        console.error('[HTTPS] Failed to start HTTPS server, falling back to HTTP:', e.message);
+        // Fallback to HTTP
+        const httpServer = http.createServer(app);
+        httpServer.listen(PROD_PORT, HOST, () => {
+            console.log(`[HTTP] Server running on http://${HOST}:${PROD_PORT} (Fallback)`);
+        });
+    }
+} else {
+    // Start HTTP Server on PROD_PORT (8386) - No certs found
+    console.log('[HTTPS] No certificates found in ./certs/. Starting HTTP server.');
+    const httpServer = http.createServer(app);
+    httpServer.listen(PROD_PORT, HOST, () => {
+        console.log(`[HTTP] Server running on http://${HOST}:${PROD_PORT}`);
+    });
+}
+
+console.log(`Environment: ${process.env.NODE_ENV}`);
+

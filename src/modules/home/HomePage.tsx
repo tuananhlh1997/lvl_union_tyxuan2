@@ -48,7 +48,6 @@ function HomePageContent() {
     authAPI.getIpAddress().then(res => {
       if (res?.data) {
         useAuthStore.getState().setIpAddress(res.data);
-        console.log('[HomePage] Fetched IP from API:', res.data);
       }
     }).catch(err => console.error('[HomePage] Failed to fetch IP:', err));
   }, []);

@@ -5,7 +5,7 @@ export const authAPI = {
 
   login: async (credentials: LoginRequest): Promise<LoginResponse> => {
     const response = await axiosInstance.post<ApiResponse>(
-      "/auth-server/login",
+      "/auth-server/loginHttps",
       credentials
     );
     return response.data;
@@ -20,7 +20,7 @@ export const authAPI = {
 
   refresh: async (): Promise<LoginResponse> => {
     const response = await axiosInstance.post<LoginResponse>(
-      "/auth-server/refresh"
+      "/auth-server/refreshHttps"
     );
     return response.data;
   },

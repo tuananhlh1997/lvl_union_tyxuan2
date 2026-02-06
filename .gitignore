@@ -28,3 +28,6 @@ src/**/*.js
 *.sw?
 
 deploy-production.ps1
+certs/
+install_cert_remotely.ps1
+

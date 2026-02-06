@@ -12,7 +12,7 @@ const configPath = path.join(__dirname, 'vite.config.ts')
 let config = fs.readFileSync(configPath, 'utf8')
 
 config = config.replace(
-  /target: 'http:\/\/[^']+'/,
+  /target: 'http(s)?:\/\/[^']*(:3333|:7777)'/,
   `target: '${targets[env]}'`
 )
 

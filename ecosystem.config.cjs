@@ -9,8 +9,11 @@ module.exports = {
                 NODE_ENV: 'production',
                 PORT: 8386,
                 HOST: '0.0.0.0',
-                BACKEND_URL: 'http://192.168.60.13:3333'
+                BACKEND_URL: 'https://192.168.60.13:7777'
             },
+
+
+
             env_development: {
                 NODE_ENV: 'development',
                 PORT: 8386,

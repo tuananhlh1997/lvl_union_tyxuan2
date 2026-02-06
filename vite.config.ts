@@ -20,6 +20,13 @@ export default defineConfig(({ mode }) => ({
     host: '0.0.0.0',
     port: 5173,
     proxy: {
+      '/api/auth-server': {
+        target: 'http://192.168.61.94:5021',
+        changeOrigin: true,
+        secure: false,
+      },
+
+
       '/api': {
         target: 'http://192.168.61.94:3333',
         changeOrigin: true,

@@ -689,7 +689,7 @@ export default function Sidebar() {
                         ? 'hover:bg-red-50 hover:text-red-600'
                         : 'hover:bg-blue-50 hover:text-blue-600'}`}
                     >
-                      <span>Lịch sử thao tác 1</span>
+                      <span>Lịch sử thao tác</span>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator className="my-0.5 bg-gray-200" />
                     <DropdownMenuItem

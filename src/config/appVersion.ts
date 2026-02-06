@@ -9,9 +9,9 @@ const getServerInfo = () => {
 }
 
 export const APP_VERSION = {
-  version: '1.0.25',
+  version: '1.0.44',
   buildDate: '2026-02-06',
   copyright: '© IT HR B Team',
-  fullText: 'Version 1.0.25 | © IT HR B Team',
+  fullText: 'Version 1.0.44 | © IT HR B Team',
   getServerInfo
 }

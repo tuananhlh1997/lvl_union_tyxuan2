@@ -1,12 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "./authStore";
 import type { LoginRequest } from "./auth-type";
 import { authAPI } from "./api";
 
 export const useAuth = () => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const { setAuth, clearAuth, setIpAddress } = useAuthStore();
 
   const loginMutation = useMutation({
@@ -36,7 +34,8 @@ export const useAuth = () => {
     onSuccess: () => {
       clearAuth();
       queryClient.clear();
-      navigate("/login");
+      // Navigation được xử lý bởi component gọi logout (ví dụ: Sidebar.handleLogout)
+      // để có thể navigate đúng path (CD/login hoặc /login)
     },
   });
 

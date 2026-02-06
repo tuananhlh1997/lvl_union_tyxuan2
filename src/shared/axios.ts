@@ -9,7 +9,6 @@ export const setNavigate = (fn: (path: string) => void) => {
 };
 
 const BASE_URL = import.meta.env.VITE_API_URL;
-console.log('[axios] BASE_URL:', BASE_URL);
 
 // Helper function to get error message based on language
 export const getErrorMessage = (error: any, fallbackMessage?: string): string => {
@@ -239,7 +238,7 @@ axiosInstance.interceptors.response.use(
       const refreshPromise = (async () => {
         try {
           const response = await axios.post(
-            `${BASE_URL}/auth-server/refresh`,
+            `${BASE_URL}/auth-server/refreshHttps`,
             {},
             { withCredentials: true }
           );

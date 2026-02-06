@@ -24,16 +24,16 @@ export const TABLE_HEADER_STYLE = `
     height: 36px !important;
   }
   
-  /* Fix CLS - Center cols viewport có contain */
+  /* Fix CLS - Center cols viewport */
   .ag-center-cols-viewport {
-    contain: strict;
+    /* contain removed to fix display issues */
   }
   
   /* Fix CLS - Pagination panel có kích thước cố định */
   .ag-paging-panel {
-    height: 36px !important;
-    min-height: 36px !important;
-    max-height: 36px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
     padding: 0 8px !important;
     contain: layout;
   }
@@ -293,7 +293,7 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
     return (
       <>
         <style>{TABLE_HEADER_STYLE}</style>
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
+        <div className="rounded-lg shadow flex-1 flex flex-col bg-white border border-gray-200 relative">
           {rowData.length > 0 ? gridContent : <div className="flex items-center justify-center h-full text-gray-500"><p>{emptyMessage}</p></div>}
         </div>
       </>
