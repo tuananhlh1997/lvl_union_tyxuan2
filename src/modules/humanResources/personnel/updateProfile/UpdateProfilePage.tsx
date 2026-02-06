@@ -11,7 +11,7 @@ import { useDataPersons, useExportDataPersonsExcel, useSearchDataPerson } from '
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import { useColumnVisibility } from '@/shared/hooks'
 import { useDepartments } from '../../department/departmentHooks'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getDepartmentsZoneAApi } from '../../department/departmentApi'
 import AddDataPersonDialog from './AddDataPersonDialog'
 import EditDataPersonDialog from './EditDataPersonDialog'
@@ -30,6 +30,7 @@ const formatDate = (dateString?: string | null) => {
 
 export default function UpdateProfilePage() {
   const { toast } = useToast()
+  const queryClient = useQueryClient()
   const { data: allDataPersons = [], isLoading: isLoadingAll } = useDataPersons()
   const exportMutation = useExportDataPersonsExcel()
   const searchMutation = useSearchDataPerson()
@@ -59,6 +60,58 @@ export default function UpdateProfilePage() {
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [showPhotoModal, setShowPhotoModal] = useState(false)
   const [selectedItem, setSelectedItem] = useState<DataPerson | null>(null)
+  const gridApiRef = React.useRef<any>(null)
+
+  const handleEditSuccess = React.useCallback((updatedItem: DataPerson) => {
+    if (updatedItem) {
+      if (gridApiRef.current) {
+        // Try direct update
+        const res = gridApiRef.current.applyTransaction({ update: [updatedItem] })
+
+        // If update failed (e.g. ID mismatch or row not found), fall back to remove and add
+        if (!res || res.update.length === 0) {
+          // Find original item from state if possible to remove it correctly
+          // Here we assume ID matches. If ID changed, we need the old ID (not available in this callback structure yet)
+          // But since Person_ID is primary key and likely readonly, this is less likely.
+          // However, if we want robust syncing:
+          gridApiRef.current.applyTransaction({
+            remove: [{ person_ID: updatedItem.person_ID }],
+          })
+          gridApiRef.current.applyTransaction({
+            add: [updatedItem],
+            addIndex: 0 // Optional: add to top or keep position? 
+          })
+        }
+      }
+
+      // Update local state by merging to preserve fields
+      setFilteredData(prev => prev.map(item => {
+        if (item.person_ID === updatedItem.person_ID) {
+          return { ...item, ...updatedItem }
+        }
+        return item
+      }))
+
+      // Update React Query Cache
+      queryClient.setQueryData(['dataPersons'], (oldData: DataPerson[] | undefined) => {
+        if (!oldData) return [updatedItem]
+        return oldData.map(item => item.person_ID === updatedItem.person_ID ? updatedItem : item)
+      })
+
+      // Update cache
+      try {
+        const currentFiltered = JSON.parse(sessionStorage.getItem('updateProfile_filteredData') || '[]')
+        if (Array.isArray(currentFiltered)) {
+          const newFiltered = currentFiltered.map((item: any) =>
+            item.person_ID === updatedItem.person_ID ? { ...item, ...updatedItem } : item
+          )
+          sessionStorage.setItem('updateProfile_filteredData', JSON.stringify(newFiltered))
+        }
+      } catch (e) {
+        // Ignore cache errors
+      }
+    }
+  }, [queryClient])
 
   useEffect(() => {
     if (allDataPersons.length > 0 && filteredData.length === 0) {
@@ -122,16 +175,16 @@ export default function UpdateProfilePage() {
   }))
 
   const defaultVisibleColumns = [
-    'person_ID', 'person_Name', 'dV_MA', 'nV_MATU', 'nV_GIOITINH', 'nV_NGAYSINH', 'age', 
-    'nV_DIACHI', 'nV_THUONGTRU', 'dT_MA', 'tG_MA', 
-    'nV_CMND', 'cccd', 'nV_NGAYCAP', 
-    'nV_DTNHARIENG', 'nV_DTDIDONG', 'nV_NGAYVAO', 
-    'cV_TEN', 'cvU_MA', 'nV_NGAYBONHIEM', 'nV_NGAYVAOCD', 
+    'person_ID', 'person_Name', 'dV_MA', 'nV_MATU', 'nV_GIOITINH', 'nV_NGAYSINH', 'age',
+    'nV_DIACHI', 'nV_THUONGTRU', 'dT_MA', 'tG_MA',
+    'nV_CMND', 'cccd', 'nV_NGAYCAP',
+    'nV_DTNHARIENG', 'nV_DTDIDONG', 'nV_NGAYVAO',
+    'cV_TEN', 'cvU_MA', 'nV_NGAYBONHIEM', 'nV_NGAYVAOCD',
     'nV_THOIVIEC', 'nV_NGAYKHD', 'hD_LUONGCB', 'contract_Name', 'KHU'
   ]
   const columnVisibility = useColumnVisibility({ defaultVisibleColumns })
 
-useEffect(() => {
+  useEffect(() => {
     if (!searchText.trim() && allDataPersons.length > 0) {
       setFilteredData(allDataPersons)
       sessionStorage.setItem('updateProfile_filteredData', JSON.stringify(allDataPersons))
@@ -252,9 +305,9 @@ useEffect(() => {
       cellRenderer: (params: any) => (
         <div className="flex gap-1 justify-center items-center">
           {params.data?.khu !== 'A' && (
-            <button 
-              onClick={() => { setSelectedItem(params.data); setShowPhotoModal(true); }} 
-              className="p-1 rounded hover:bg-blue-100" 
+            <button
+              onClick={() => { setSelectedItem(params.data); setShowPhotoModal(true); }}
+              className="p-1 rounded hover:bg-blue-100"
               title="Xem ảnh"
             >
               <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -262,10 +315,10 @@ useEffect(() => {
               </svg>
             </button>
           )}
-          <button 
-            onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }} 
-            disabled={!canEdit} 
-            className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed" 
+          <button
+            onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }}
+            disabled={!canEdit}
+            className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed"
             title="Sửa"
           >
             <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -422,6 +475,8 @@ useEffect(() => {
             paginationPageSize={ITEMS_PER_PAGE}
             enableCellTextSelection={true}
             ensureDomOrder={true}
+            onGridReady={(params) => { gridApiRef.current = params.api }}
+            getRowId={(params) => params.data.person_ID}
             getRowStyle={(params) => {
               if (params.data?.nV_THOIVIEC) {
                 return { color: 'red' }
@@ -438,14 +493,14 @@ useEffect(() => {
       <AddDataPersonDialog
         open={showAddModal}
         onOpenChange={setShowAddModal}
-        onSuccess={() => {}}
+        onSuccess={() => { }}
       />
 
       <EditDataPersonDialog
         open={showEditModal}
         onOpenChange={setShowEditModal}
         data={selectedItem}
-        onSuccess={handleSearch}
+        onSuccess={handleEditSuccess}
       />
 
       {showPhotoModal && selectedItem && (
@@ -460,9 +515,9 @@ useEffect(() => {
               </button>
             </div>
             <div className="w-full h-[400px] flex items-center justify-center bg-gray-50 rounded">
-              <img 
+              <img
                 src={`http://192.168.60.13/HRIS_PersonPhoto/${selectedItem.person_ID}.jpg`}
-                alt={selectedItem.person_Name || 'Ảnh nhân viên'} 
+                alt={selectedItem.person_Name || 'Ảnh nhân viên'}
                 className="max-w-full max-h-full object-contain"
                 onError={(e) => {
                   const img = e.currentTarget
@@ -489,7 +544,7 @@ useEffect(() => {
                 </svg>
               </button>
             </div>
-            
+
             <div className="space-y-2">
               <div>
                 <label className="block text-xs font-medium mb-1">Khu</label>

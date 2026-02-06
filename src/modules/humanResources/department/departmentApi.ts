@@ -12,7 +12,7 @@ export interface Department {
   branch_ID: string | null
   is_Direct: boolean
   is_Indirect: boolean
-  floor: string | null
+  floor: string | number | null
   lean: string | null
 }
 
@@ -33,10 +33,10 @@ export interface PrintCardDepartment {
 }
 
 export const getDepartmentsApi = () =>
-  axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: Department[] }>('http://192.168.61.94:5021/api/Department')
+  axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: Department[] }>('/person/DataDepartment')
 
 export const getDepartmentsZoneAApi = () =>
-  axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: Department[] }>('http://192.168.61.94:5021/api/Department/ZonesA')
+  axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: Department[] }>('/person/DataDepartment/ZonesA')
 
 export const createDepartmentApi = (data: Partial<Department>) =>
   axiosInstance.post<{ success: boolean; message: string; messageVi: string }>('/person/DataDepartment', data)

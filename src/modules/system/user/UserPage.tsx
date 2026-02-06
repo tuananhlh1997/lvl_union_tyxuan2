@@ -94,7 +94,7 @@ export default function UserPage() {
   const columns: ColDef<User>[] = useMemo(() => [
     {
       headerComponent: ColumnHeaderComponent,
-      width: 150,
+      width: 120,
       pinned: 'left',
       cellClass: 'ag-center-aligned',
       headerClass: 'ag-center-aligned',
@@ -154,7 +154,7 @@ export default function UserPage() {
     {
       field: 'start_Date',
       headerName: getTranslation('user.startDate'),
-      width: 120,
+      width: 130,
       filter: true,
       valueFormatter: (params) => new Date(params.value).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }),
     },

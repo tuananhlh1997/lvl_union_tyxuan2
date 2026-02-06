@@ -1,84 +1,86 @@
 import { authAPI } from "@/modules/auth/api";
 import { useAuthStore } from "@/modules/auth/authStore";
-import { useEffect, useState, useRef } from "react";
-import { TOKEN_CONFIG, debugLog } from "@/config/tokenConfig";
+import { useEffect, useState } from "react";
+import { useTokenRefresh } from "@/shared/useTokenRefresh";
+import { isTokenExpiringSoon } from "@/shared/utils/jwt";
+import { setGlobalRefreshPromise, getGlobalRefreshPromise } from "@/shared/refreshState";
 
 /**
  * AuthProvider - Component bảo vệ ứng dụng, kiểm tra và khôi phục phiên đăng nhập
- * Chạy một lần khi app khởi động để validate session từ localStorage
+ * Refresh token TRƯỚC khi render children để tránh 401 trên các API khác
  */
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const [isChecking, setIsChecking] = useState(true);
-  const { isAuthenticated, updateToken, clearAuth, user } = useAuthStore();
-  const hasChecked = useRef(false);
-  const refreshIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const [isReady, setIsReady] = useState(false);
+  const { isAuthenticated, updateToken, clearAuth, user, accessToken } = useAuthStore();
+
+  // Sử dụng hook tự động refresh token định kỳ, nhưng KHÔNG check ngay khi mount vì AuthProvider đã handle việc này
+  useTokenRefresh({ checkOnMount: false });
 
   useEffect(() => {
-    if (hasChecked.current) {
-      return;
-    }
-
-    const checkAuth = async () => {
-      hasChecked.current = true;
-
-      if (isAuthenticated && user) {
-        try {
-          debugLog('Checking initial auth...');
-          const response = await authAPI.refresh();
-
-          if (response.success) {
-            updateToken(response.data.accessToken);
-            debugLog('Initial token refreshed successfully');
-          }
-        } catch (error) {
-          debugLog('Initial auth check failed:', error);
-          clearAuth();
-        }
-      }
-      setIsChecking(false);
-    };
-
-    checkAuth();
-  }, [isAuthenticated, user, updateToken, clearAuth]);
-
-  // Tự động refresh token định kỳ
-  useEffect(() => {
+    // Nếu không authenticated hoặc không có user, không cần làm gì
     if (!isAuthenticated || !user) {
-      if (refreshIntervalRef.current) {
-        clearInterval(refreshIntervalRef.current);
-        refreshIntervalRef.current = null;
-      }
+      setIsReady(true);
       return;
     }
 
-    const refreshToken = async () => {
-      try {
-        debugLog('Auto refreshing token...');
-        const response = await authAPI.refresh();
-        if (response.success) {
-          updateToken(response.data.accessToken);
-          debugLog('Token refreshed successfully');
+    // Nếu đã có token và token vẫn còn hạn (còn > 5 phút), không cần refresh
+    if (accessToken && !isTokenExpiringSoon(accessToken, 5 * 60 * 1000)) {
+      setIsReady(true);
+      return;
+    }
+
+    // Cần refresh token vì: không có token (sau F5) hoặc token sắp hết hạn
+    const ensureTokenValid = async () => {
+      // If refresh is already in progress, wait for it
+      const currentPromise = getGlobalRefreshPromise();
+      if (currentPromise) {
+        try {
+          await currentPromise;
+        } catch {
+          // Error handled by the original caller
         }
-      } catch (error) {
-        debugLog('Token refresh failed:', error);
-        clearAuth();
-        window.location.href = "/login";
+        setIsReady(true);
+        return;
       }
+
+      // Start new refresh - store promise for other callers to wait on
+      const newPromise = (async () => {
+        try {
+          const response = await authAPI.refresh();
+          if (response.success && response.data?.accessToken) {
+            updateToken(response.data.accessToken);
+          }
+          return true;
+        } catch (error) {
+          // Get systemType BEFORE clearAuth (which resets it to 'HR')
+          const currentSystemType = useAuthStore.getState().systemType;
+          clearAuth();
+          const loginPath = currentSystemType === 'CD' ? '/CD/login' : '/login';
+          window.location.href = loginPath;
+          return false;
+        }
+      })();
+
+      setGlobalRefreshPromise(newPromise);
+
+      try {
+        await newPromise;
+      } catch {
+        // Handled above
+      } finally {
+        setGlobalRefreshPromise(null);
+      }
+      setIsReady(true);
     };
 
-    // Refresh theo interval từ config
-    refreshIntervalRef.current = setInterval(refreshToken, TOKEN_CONFIG.REFRESH_INTERVAL);
-    debugLog(`Token auto-refresh enabled (every ${TOKEN_CONFIG.REFRESH_INTERVAL / 1000}s)`);
+    ensureTokenValid();
+  }, [isAuthenticated, user, updateToken, clearAuth, accessToken]);
 
-    return () => {
-      if (refreshIntervalRef.current) {
-        clearInterval(refreshIntervalRef.current);
-        debugLog('Token auto-refresh disabled');
-      }
-    };
-  }, [isAuthenticated, user, updateToken, clearAuth]);
+  // Priority Render: Render immediately if we have User Identity (Optimistic UI)
+  // This drastically improves LCP. Background refresh will handle the token.
+  const shouldRender = isReady || (isAuthenticated && !!user);
 
-  if (isChecking) {
+  if (!shouldRender) {
     return (
       <div
         style={{

@@ -1,4 +1,4 @@
-import { useState, lazy, Suspense, useEffect } from 'react'
+import { useState, lazy, Suspense, memo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
@@ -11,24 +11,24 @@ const PDFViewer = lazy(() => import('@react-pdf/renderer').then(module => ({ def
 
 type SearchType = 'department' | 'person' | 'factory'
 
-export default function YearRatingPage() {
+const YearRatingPage = memo(function YearRatingPage() {
   const [searchType, setSearchType] = useSessionStorage('yearRating_searchType', 'department')
   const [selectedDepartment, setSelectedDepartment] = useSessionStorage('yearRating_department', '')
   const [selectedFactory, setSelectedFactory] = useSessionStorage('yearRating_factory', '')
   const [personId, setPersonId] = useSessionStorage('yearRating_personId', '')
   const [selectedYear, setSelectedYear] = useSessionStorage('yearRating_year', new Date().getFullYear().toString())
-  const [loadData, setLoadData] = useState(false)
-
-  useEffect(() => {
-    setLoadData(false)
-  }, [searchType, selectedDepartment, selectedFactory, personId, selectedYear])
+  const [shouldLoad, setShouldLoad] = useState(false)
 
   const { data: departments = [] } = useDepartments()
   const { data: factories = [] } = useFactories()
   
-  const { data: departmentRatings = [], isLoading: loadingDept } = useYearRatingByDepartment(selectedDepartment, parseInt(selectedYear), loadData && searchType === 'department')
-  const { data: personRatings = [], isLoading: loadingPerson } = useYearRatingByPerson(personId, parseInt(selectedYear), loadData && searchType === 'person')
-  const { data: factoryRatings = [], isLoading: loadingFactory } = useYearRatingByFactory(selectedFactory, parseInt(selectedYear), loadData && searchType === 'factory')
+  const deptEnabled = shouldLoad && searchType === 'department'
+  const personEnabled = shouldLoad && searchType === 'person'
+  const factoryEnabled = shouldLoad && searchType === 'factory'
+  
+  const { data: departmentRatings = [], isLoading: loadingDept } = useYearRatingByDepartment(selectedDepartment, parseInt(selectedYear), deptEnabled)
+  const { data: personRatings = [], isLoading: loadingPerson } = useYearRatingByPerson(personId, parseInt(selectedYear), personEnabled)
+  const { data: factoryRatings = [], isLoading: loadingFactory } = useYearRatingByFactory(selectedFactory, parseInt(selectedYear), factoryEnabled)
 
   const searchOptions = [
     { value: 'department', label: 'Theo đơn vị' },
@@ -52,7 +52,7 @@ export default function YearRatingPage() {
   })
 
   const handleSearch = () => {
-    setLoadData(true)
+    setShouldLoad(true)
   }
 
   const getCurrentData = (): YearRating[] => {
@@ -89,7 +89,7 @@ export default function YearRatingPage() {
               value={searchType}
               onValueChange={(value) => {
                 setSearchType(value as SearchType)
-                setLoadData(false)
+                setShouldLoad(false)
                 setSelectedDepartment('')
                 setSelectedFactory('')
                 setPersonId('')
@@ -104,7 +104,7 @@ export default function YearRatingPage() {
               compact
               options={yearOptions}
               value={selectedYear}
-              onValueChange={(value) => { setSelectedYear(value); setLoadData(false) }}
+              onValueChange={(value) => { setSelectedYear(value); setShouldLoad(false) }}
               placeholder="Năm..."
             />
           </div>
@@ -116,7 +116,7 @@ export default function YearRatingPage() {
                 compact
                 options={departmentOptions}
                 value={selectedDepartment}
-                onValueChange={(value) => { setSelectedDepartment(value); setLoadData(false) }}
+                onValueChange={(value) => { setSelectedDepartment(value); setShouldLoad(false) }}
                 placeholder="Chọn đơn vị..."
               />
             </div>
@@ -129,7 +129,7 @@ export default function YearRatingPage() {
                 type="text"
                 placeholder="Nhập số thẻ..."
                 value={personId}
-                onChange={(e) => { setPersonId(e.target.value); setLoadData(false) }}
+                onChange={(e) => { setPersonId(e.target.value); setShouldLoad(false) }}
                 className="text-xs h-8"
               />
             </div>
@@ -142,7 +142,7 @@ export default function YearRatingPage() {
                 compact
                 options={factoryOptions}
                 value={selectedFactory}
-                onValueChange={(value) => { setSelectedFactory(value); setLoadData(false) }}
+                onValueChange={(value) => { setSelectedFactory(value); setShouldLoad(false) }}
                 placeholder="Chọn xưởng..."
               />
             </div>
@@ -161,7 +161,7 @@ export default function YearRatingPage() {
 
       {/* Right Panel - PDF Report */}
       <div className="flex-1 p-2 flex flex-col">
-        {isLoading && loadData ? (
+        {isLoading && shouldLoad ? (
           <div className="flex items-center justify-center h-full text-gray-500">
             <div className="text-center">
               <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600 mx-auto mb-4"></div>
@@ -169,7 +169,7 @@ export default function YearRatingPage() {
               <p className="text-sm text-gray-600">Vui lòng chờ trong giây lát</p>
             </div>
           </div>
-        ) : loadData && currentData.length > 0 ? (
+        ) : shouldLoad && currentData.length > 0 ? (
           <div className="h-full">
             <div className="h-full border rounded-lg border-gray-200">
               <Suspense fallback={
@@ -194,7 +194,7 @@ export default function YearRatingPage() {
               </Suspense>
             </div>
           </div>
-        ) : loadData && currentData.length === 0 ? (
+        ) : shouldLoad && currentData.length === 0 ? (
           <div className="flex items-center justify-center h-full text-gray-500">
             Không có dữ liệu để hiển thị
           </div>
@@ -206,4 +206,6 @@ export default function YearRatingPage() {
       </div>
     </div>
   )
-}
+})
+
+export default YearRatingPage

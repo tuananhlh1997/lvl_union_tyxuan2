@@ -24,4 +24,16 @@ export const authAPI = {
     );
     return response.data;
   },
+
+  getIpAddress: async (): Promise<ApiResponse<string>> => {
+    const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
+    const response = await fetch(`${BACKEND_URL}/api/Common/getIpAddress`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+    return response.json();
+  },
 };

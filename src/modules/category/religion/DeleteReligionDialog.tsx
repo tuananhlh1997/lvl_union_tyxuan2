@@ -1,20 +1,20 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteReligion } from './hooks'
-import type { Religion } from './api'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import { type Religion } from './api'
 
 interface DeleteReligionDialogProps {
   open: boolean
-  onOpenChange: (open: boolean) => void
-  onSuccess: () => void
   data: Religion | null
+  onOpenChange: (open: boolean) => void
+  onSuccess: (deletedId: string) => void
 }
 
-export default function DeleteReligionDialog({ open, onOpenChange, onSuccess, data }: DeleteReligionDialogProps) {
-  const { language, t } = useLanguage()
+export default function DeleteReligionDialog({ open, data, onOpenChange, onSuccess }: DeleteReligionDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteReligion()
 
@@ -22,43 +22,49 @@ export default function DeleteReligionDialog({ open, onOpenChange, onSuccess, da
     if (!data) return
     try {
       await deleteMutation.mutateAsync(data.religion_Serial_Key)
-      toast({
-        title: t.religion.success,
-        description: t.religion.deleteSuccess,
-        variant: 'success',
-      })
+      toast({ title: t.religion.success, description: t.religion.deleteSuccess, variant: 'success' })
       onOpenChange(false)
-      onSuccess()
+      onSuccess(data.religion_Serial_Key)
     } catch (err) {
-      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.religion.deleteFailed
-      toast({
-        title: t.religion.error,
-        description: errorMsg,
-        variant: 'destructive',
-      })
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.religion.deleteFailed
+      if (errorMsg) {
+        toast({ title: t.religion.error, description: errorMsg, variant: 'destructive' })
+      }
     }
   }
 
   if (!data) return null
 
   return (
-    <Dialog open={open}>
-      <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">{t.religion.confirmDelete}</DialogTitle>
-          <DialogDescription className="sr-only">Delete religion confirmation</DialogDescription>
-        </DialogHeader>
-        <p className="text-sm text-gray-700">
-          {t.religion.deleteMessage} <strong>{data.religion_Name}</strong>?
-        </p>
-        <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[280px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>{t.religion.confirmDelete}</DialogTitle></VisuallyHidden>
+
+        <div className="p-4 text-center">
+          <h3 className="text-sm font-semibold text-gray-800 mb-1">{t.religion.confirmDelete}</h3>
+          <p className="text-xs text-gray-500">{t.religion.deleteMessage}</p>
+          <p className="text-sm font-medium text-red-600 mt-2">"{data.religion_Name}"</p>
+        </div>
+
+        <div className="flex gap-2 px-4 pb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs"
+          >
             {t.religion.cancel}
           </Button>
-          <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
+          <Button
+            size="sm"
+            onClick={handleDelete}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs !bg-red-500 hover:!bg-red-600 !text-white"
+          >
             {deleteMutation.isPending ? t.religion.deleting : t.religion.delete}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

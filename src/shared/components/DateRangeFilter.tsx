@@ -1,4 +1,5 @@
 import React from "react";
+import { DatePicker } from "@/components/ui/date_picker";
 
 interface DateRangeFilterProps {
   getAll: boolean;
@@ -19,7 +20,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
 }) => {
   return (
     <>
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded border border-gray-300 bg-gray-50">
+      <div className="flex items-center gap-2 px-3 py-1.5 rounded border border-gray-300 bg-gray-50 h-8">
         <label className="flex items-center gap-1.5 cursor-pointer">
           <input
             type="radio"
@@ -43,22 +44,22 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
       {!getAll && (
         <>
           <div className="flex items-center gap-1.5">
-            <label className="text-xs font-medium text-gray-700">Từ:</label>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => onFromDateChange(e.target.value)}
-              className="px-2 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400"
-            />
+            <label className="text-xs font-medium text-gray-700 whitespace-nowrap">Từ:</label>
+            <div className="w-40">
+              <DatePicker
+                value={fromDate}
+                onValueChange={onFromDateChange}
+              />
+            </div>
           </div>
           <div className="flex items-center gap-1.5">
-            <label className="text-xs font-medium text-gray-700">Đến:</label>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => onToDateChange(e.target.value)}
-              className="px-2 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400"
-            />
+            <label className="text-xs font-medium text-gray-700 whitespace-nowrap">Đến:</label>
+            <div className="w-40">
+              <DatePicker
+                value={toDate}
+                onValueChange={onToDateChange}
+              />
+            </div>
           </div>
         </>
       )}

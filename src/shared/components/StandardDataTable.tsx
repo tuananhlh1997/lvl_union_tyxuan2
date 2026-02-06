@@ -1,14 +1,55 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { AgGridReact } from "ag-grid-react";
 import { ModuleRegistry, AllCommunityModule, themeQuartz } from "ag-grid-community";
 import "ag-grid-community/styles/ag-theme-quartz.css";
 import type { ColDef, RowSelectionOptions } from "ag-grid-community";
+import { useLanguage } from "@/shared/i18n/useLanguage";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
 const myTheme = themeQuartz.withParams({});
 
 export const TABLE_HEADER_STYLE = `
+  /* Fix CLS - Container có kích thước ổn định */
+  .ag-theme-quartz {
+    --ag-row-height: 24px;
+    --ag-row-border-width: 1px;
+    --ag-header-height: 36px;
+    contain: layout style;
+  }
+  
+  /* Fix CLS - Header viewport có kích thước cố định */
+  .ag-header-viewport {
+    min-height: 36px;
+    height: 36px !important;
+  }
+  
+  /* Fix CLS - Center cols viewport có contain */
+  .ag-center-cols-viewport {
+    contain: strict;
+  }
+  
+  /* Fix CLS - Pagination panel có kích thước cố định */
+  .ag-paging-panel {
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 8px !important;
+    contain: layout;
+  }
+  
+  /* Fix CLS - Page size selector có kích thước ổn định */
+  .ag-paging-page-size {
+    min-width: 180px;
+    contain: layout;
+  }
+  
+  /* Fix CLS - Summary panel có kích thước ổn định */
+  .ag-paging-page-summary-panel {
+    min-width: 200px;
+    contain: layout;
+  }
+  
   .ag-header-cell-text { font-weight: bold; font-size: 11px; }
   .ag-cell { 
     font-size: 11px !important; 
@@ -29,10 +70,6 @@ export const TABLE_HEADER_STYLE = `
     margin-bottom: 0 !important;
     margin-top: 0 !important;
   }
-  .ag-theme-quartz {
-    --ag-row-height: 24px;
-    --ag-row-border-width: 1px;
-  }
   .ag-center-aligned {
     display: flex;
     align-items: center;
@@ -49,10 +86,6 @@ export const TABLE_HEADER_STYLE = `
   }
   .ag-row-no-focus:not(.ag-row-hover) {
     background-color: white;
-  }
-  .ag-paging-panel {
-    height: 36px !important;
-    padding: 0 !important;
   }
   .ag-paging-panel select {
     max-height: 200px !important;
@@ -91,10 +124,14 @@ export interface StandardDataTableProps<T> {
   selectionColumnDef?: any;
   getRowId?: (params: any) => string;
   getRowStyle?: (params: any) => any;
+  getRowClass?: (params: any) => string | string[];
   enableCellTextSelection?: boolean;
   ensureDomOrder?: boolean;
   onSelectionChanged?: (params: any) => void;
   domLayout?: 'normal' | 'autoHeight' | 'print';
+  onFilterChanged?: (data: T[]) => void;
+  rowHeight?: number;
+  suppressRowClickSelection?: boolean;
 }
 
 export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<any>>(
@@ -112,20 +149,82 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
       selectionColumnDef,
       getRowId,
       getRowStyle,
+      getRowClass,
       enableCellTextSelection,
       ensureDomOrder,
       onSelectionChanged,
       domLayout,
+      onFilterChanged,
+      rowHeight,
+      suppressRowClickSelection,
     },
     ref
   ) => {
-    const gridApiRef = React.useRef<any>(null);
+    const { language } = useLanguage();
 
-    useEffect(() => {
-      if (gridApiRef.current && rowData.length > 0) {
-        // Auto size removed - using fixed column widths
+    // AG Grid locale text based on language
+    const agGridLocale = React.useMemo(() => {
+      if (language === 'en') {
+        return {
+          filterOoo: "Filter...",
+          equals: "Equals",
+          notEqual: "Not equal",
+          lessThan: "Less than",
+          lessThanOrEqual: "Less than or equal",
+          greaterThan: "Greater than",
+          greaterThanOrEqual: "Greater than or equal",
+          inRange: "In range",
+          contains: "Contains",
+          notContains: "Does not contain",
+          startsWith: "Starts with",
+          endsWith: "Ends with",
+          page: "Page",
+          more: "More",
+          to: "to",
+          of: "of",
+          first: "First",
+          last: "Last",
+          next: "Next",
+          previous: "Previous",
+          pageSize: "Page size",
+          paginationPageSizeSelector: "Page size",
+        };
       }
-    }, [rowData]);
+      return {
+        filterOoo: "Lọc...",
+        equals: "Bằng",
+        notEqual: "Không bằng",
+        lessThan: "Nhỏ hơn",
+        lessThanOrEqual: "Nhỏ hơn hoặc bằng",
+        greaterThan: "Lớn hơn",
+        greaterThanOrEqual: "Lớn hơn hoặc bằng",
+        inRange: "Trong khoảng",
+        contains: "Chứa",
+        notContains: "Không chứa",
+        startsWith: "Bắt đầu bằng",
+        endsWith: "Kết thúc bằng",
+        page: "Trang",
+        more: "Thêm",
+        to: "đến",
+        of: "của",
+        first: "Trang đầu",
+        last: "Trang cuối",
+        next: "Trang sau",
+        previous: "Trang trước",
+        pageSize: "Kích thước trang",
+        paginationPageSizeSelector: "Kích thước trang",
+      };
+    }, [language]);
+
+    const handleFilterChanged = (params: any) => {
+      const filteredData: any[] = []
+      params.api.forEachNodeAfterFilter((node: any) => {
+        filteredData.push(node.data)
+      })
+      onFilterChanged?.(filteredData)
+    }
+
+    const gridApiRef = React.useRef<any>(null);
 
     const handleGridReady = (params: any) => {
       gridApiRef.current = params.api;
@@ -139,6 +238,21 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
       onGridReady?.(params);
     };
 
+    // Merge suppressRowClickSelection into rowSelection config
+    const finalRowSelection = React.useMemo(() => {
+      if (!rowSelection) return undefined;
+
+      // If suppressRowClickSelection is provided, merge it as enableClickSelection
+      if (suppressRowClickSelection !== undefined) {
+        return {
+          ...rowSelection,
+          enableClickSelection: !suppressRowClickSelection
+        };
+      }
+
+      return rowSelection;
+    }, [rowSelection, suppressRowClickSelection]);
+
     const gridContent = (
       <div className="ag-theme-quartz" style={{ width: "100%", height: "100%" } as any}>
         <AgGridReact
@@ -150,40 +264,19 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
           paginationPageSize={paginationPageSize}
           paginationPageSizeSelector={paginationPageSizeSelector}
           headerHeight={36}
+          rowHeight={rowHeight}
           theme={myTheme}
-          rowSelection={rowSelection}
+          rowSelection={finalRowSelection}
           selectionColumnDef={selectionColumnDef}
           getRowId={getRowId}
           getRowStyle={getRowStyle}
+          getRowClass={getRowClass}
           enableCellTextSelection={enableCellTextSelection}
           ensureDomOrder={ensureDomOrder}
           onSelectionChanged={onSelectionChanged}
           domLayout={domLayout}
-          localeText={{
-            filterOoo: "Lọc...",
-            equals: "Bằng",
-            notEqual: "Không bằng",
-            lessThan: "Nhỏ hơn",
-            lessThanOrEqual: "Nhỏ hơn hoặc bằng",
-            greaterThan: "Lớn hơn",
-            greaterThanOrEqual: "Lớn hơn hoặc bằng",
-            inRange: "Trong khoảng",
-            contains: "Chứa",
-            notContains: "Không chứa",
-            startsWith: "Bắt đầu bằng",
-            endsWith: "Kết thúc bằng",
-            page: "Trang",
-            more: "Thêm",
-            to: "đến",
-            of: "của",
-            first: "Trang đầu",
-            last: "Trang cuối",
-            next: "Trang sau",
-            previous: "Trang trước",
-            pageSize: "Kích thước trang",
-            paginationPageSizeSelector: "Kích thước trang",
-          }}
-          onGridReady={handleGridReady}
+          onFilterChanged={handleFilterChanged}
+          localeText={agGridLocale}
         />
       </div>
     );

@@ -7,7 +7,7 @@ import { authAPI } from "./api";
 export const useAuth = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { setAuth, clearAuth } = useAuthStore();
+  const { setAuth, clearAuth, setIpAddress } = useAuthStore();
 
   const loginMutation = useMutation({
     mutationFn: (credentials: LoginRequest) => {
@@ -15,12 +15,16 @@ export const useAuth = () => {
     },
     onSuccess: (data) => {
       if (data.success) {
-        setAuth(data.data.accessToken, data.data.user);
+        const { accessToken, user, ipAddress } = data.data;
+        setAuth(accessToken, user, ipAddress);
+        if (ipAddress) {
+          useAuthStore.getState().setIpAddress(ipAddress);
+        }
       }
     },
     onError: (error: any) => {
       if (!error.response) {
-        console.error("Network error: Unable to connect to server", error.message);
+        // Network error
       } else {
         console.error("Login API failed:", error);
       }

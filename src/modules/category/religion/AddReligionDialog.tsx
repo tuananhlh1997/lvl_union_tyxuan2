@@ -1,39 +1,35 @@
-import React, { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
-import { useCreateReligion, useReligions } from './hooks'
-import { useLanguage } from '@/shared/i18n/useLanguage'
+import { useCreateReligion } from './hooks'
 import { useAuthStore } from '@/modules/auth/authStore'
+import { useLanguage } from '@/shared/i18n/useLanguage'
+import { type Religion } from './api'
 
 interface AddReligionDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: (newItem: Religion) => void
 }
 
 export default function AddReligionDialog({ open, onOpenChange, onSuccess }: AddReligionDialogProps) {
-  const { language, t } = useLanguage()
+  const { t } = useLanguage()
   const { toast } = useToast()
-  const createReligionMutation = useCreateReligion()
-  const { data: religions = [] } = useReligions()
+  const createMutation = useCreateReligion()
   const user = useAuthStore((s) => s.user)
-  const [formData, setFormData] = useState({ religion_Serial_Key: '', religion_Name: '', isActive: true })
+  const [formData, setFormData] = useState({ religion_Serial_Key: '', religion_Name: '' })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const religionIdInputRef = useRef<HTMLInputElement>(null)
+  const codeInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (open) {
-      const maxKey = religions.reduce((max, r) => {
-        const num = parseInt(r.religion_Serial_Key.trim())
-        return isNaN(num) ? max : Math.max(max, num)
-      }, 0)
-      setFormData({ religion_Serial_Key: String(maxKey + 1), religion_Name: '', isActive: true })
+      setFormData({ religion_Serial_Key: '', religion_Name: '' })
       setFieldErrors({})
-      createReligionMutation.reset()
-      setTimeout(() => religionIdInputRef.current?.focus(), 0)
+      createMutation.reset()
+      setTimeout(() => codeInputRef.current?.focus(), 0)
     }
-  }, [open, religions])
+  }, [open])
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
@@ -46,51 +42,58 @@ export default function AddReligionDialog({ open, onOpenChange, onSuccess }: Add
   const handleSubmit = async () => {
     if (!validateForm()) return
     try {
-      await createReligionMutation.mutateAsync({
+      const newItem = {
         religion_Serial_Key: formData.religion_Serial_Key,
         religion_Name: formData.religion_Name,
-        isActive: formData.isActive,
         user_Serial_Key: user?.user_ID || '',
-      })
-      toast({
-        title: t.religion.success,
-        description: t.religion.addSuccess,
-        variant: 'success',
-      })
+      }
+      await createMutation.mutateAsync(newItem)
+
+      toast({ title: t.religion.success, description: t.religion.addSuccess, variant: 'success' })
       onOpenChange(false)
-      onSuccess()
-    } catch (err) {
-      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.religion.addFailed
-      toast({
-        title: t.religion.error,
-        description: errorMsg,
-        variant: 'destructive',
+      onSuccess({
+        ...newItem,
+        isActive: true, // Server default
+        modified_Date: new Date().toISOString(),
       })
+    } catch (err) {
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.religion.addFailed
+      if (errorMsg) {
+        toast({ title: t.religion.error, description: errorMsg, variant: 'destructive' })
+      }
     }
   }
 
   return (
-    <Dialog open={open}>
-      <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">{t.religion.add} {t.religion.title}</DialogTitle>
-          <DialogDescription className="sr-only">Add new religion</DialogDescription>
-        </DialogHeader>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[400px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>{t.religion.add} {t.religion.title}</DialogTitle></VisuallyHidden>
 
-        <div className="space-y-2">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-blue-600">
+          <span className="text-sm font-medium text-white">{t.religion.add} {t.religion.title}</span>
+          <button onClick={() => onOpenChange(false)} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+        </div>
+
+        <div className="p-3 space-y-2.5">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.religion.code} <span className="text-red-500">*</span></label>
+            <label className="text-xs text-gray-600 mb-1 block">{t.religion.code}<span className="text-red-500">*</span></label>
             <input
-              ref={religionIdInputRef}
+              ref={codeInputRef}
               type="text"
               placeholder={t.religion.code}
               value={formData.religion_Serial_Key}
-              disabled
-              className="w-full px-2 py-1.5 border rounded text-xs bg-gray-100 text-gray-500 border-gray-300 cursor-not-allowed"
+              onChange={(e) => {
+                setFormData({ ...formData, religion_Serial_Key: e.target.value })
+                if (fieldErrors.religion_Serial_Key) setFieldErrors({ ...fieldErrors, religion_Serial_Key: '' })
+              }}
+              className={`w-full px-2.5 py-1.5 text-sm border rounded focus:outline-none focus:ring-1 ${fieldErrors.religion_Serial_Key ? 'border-red-300 focus:ring-red-200 bg-red-50' : 'border-gray-300 focus:ring-blue-300 focus:border-blue-400'
+                }`}
             />
+            {fieldErrors.religion_Serial_Key && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.religion_Serial_Key}</p>}
           </div>
+
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.religion.name} <span className="text-red-500">*</span></label>
+            <label className="text-xs text-gray-600 mb-1 block">{t.religion.name}<span className="text-red-500">*</span></label>
             <input
               type="text"
               placeholder={t.religion.name}
@@ -99,35 +102,19 @@ export default function AddReligionDialog({ open, onOpenChange, onSuccess }: Add
                 setFormData({ ...formData, religion_Name: e.target.value })
                 if (fieldErrors.religion_Name) setFieldErrors({ ...fieldErrors, religion_Name: '' })
               }}
-              className={`w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 ${
-                fieldErrors.religion_Name 
-                  ? 'border-red-500 focus:ring-red-500' 
-                  : 'border-gray-300 focus:ring-gray-400'
-              }`}
+              className={`w-full px-2.5 py-1.5 text-sm border rounded focus:outline-none focus:ring-1 ${fieldErrors.religion_Name ? 'border-red-300 focus:ring-red-200 bg-red-50' : 'border-gray-300 focus:ring-blue-300 focus:border-blue-400'
+                }`}
             />
-            {fieldErrors.religion_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.religion_Name}</p>}
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={formData.isActive}
-              onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-              className="rounded"
-            />
-            <label className="text-xs text-gray-700">{t.religion.active}</label>
+            {fieldErrors.religion_Name && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.religion_Name}</p>}
           </div>
         </div>
-        <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={(e) => {
-            e.stopPropagation()
-            onOpenChange(false)
-          }} className="!h-8 !text-xs">
-            {t.religion.cancel}
+
+        <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} className="h-7 px-3 text-xs">{t.religion.cancel}</Button>
+          <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="h-7 px-3 text-xs !bg-blue-600 hover:!bg-blue-700 !text-white">
+            {createMutation.isPending ? t.religion.adding : t.religion.add}
           </Button>
-          <Button size="sm" onClick={handleSubmit} disabled={createReligionMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createReligionMutation.isPending ? t.religion.adding : t.religion.add}
-          </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

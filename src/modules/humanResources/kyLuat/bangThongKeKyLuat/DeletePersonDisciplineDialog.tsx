@@ -1,6 +1,6 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogTitle, VisuallyHidden, DialogDescription, DialogHeader } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeletePersonDiscipline } from './hooks'
 import { type PersonDiscipline } from './api'
@@ -8,7 +8,7 @@ import { type PersonDiscipline } from './api'
 interface DeletePersonDisciplineDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: (deletedItem?: any) => void
   isDark?: boolean
   data: PersonDiscipline | null
 }
@@ -26,7 +26,7 @@ export default function DeletePersonDisciplineDialog({ open, onOpenChange, onSuc
         disciplineStartDate: disciplineStartDate,
       })
       onOpenChange(false)
-      await onSuccess()
+      onSuccess(data)
       toast({
         title: 'Thành công',
         description: 'Xóa kỷ luật thành công',
@@ -44,22 +44,40 @@ export default function DeletePersonDisciplineDialog({ open, onOpenChange, onSuc
 
   return (
     <Dialog open={open}>
-      <DialogContent className="sm:max-w-md p-6" onEscapeKeyDown={() => onOpenChange(false)} style={isDark ? { backgroundColor: '#1f2937', borderColor: '#374151' } : {}}>
-        <DialogHeader>
-          <DialogTitle style={isDark ? { color: '#ffffff' } : {}} className="text-lg font-bold">Xác nhận xóa</DialogTitle>
-          <DialogDescription className="sr-only">Xác nhận xóa kỷ luật nhân viên</DialogDescription>
-        </DialogHeader>
-        <p className={`text-sm ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
-          Bạn có chắc chắn muốn xóa kỷ luật của <strong>{data?.hoten}</strong>?
-        </p>
-        <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending}>
+      <DialogContent className="sm:max-w-[280px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" onEscapeKeyDown={() => onOpenChange(false)} aria-describedby={undefined}>
+        <VisuallyHidden>
+          <DialogHeader>
+            <DialogTitle>Xóa nhân viên kỷ luật</DialogTitle>
+            <DialogDescription>Xác nhận xóa nhân viên kỷ luật</DialogDescription>
+          </DialogHeader>
+        </VisuallyHidden>
+        <div className="p-4 text-center">
+          <h3 className="text-sm font-semibold text-gray-800 mb-1">Xác nhận xóa</h3>
+          <p className="text-xs text-gray-500">Bạn có chắc chắn muốn xóa kỷ luật này?</p>
+          <p className="text-sm font-medium text-red-600 mt-2">
+            "{data ? `${data.hoten}` : ''}"
+          </p>
+        </div>
+
+        <div className="flex gap-2 px-4 pb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs"
+          >
             Hủy
           </Button>
-          <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending}>
+          <Button
+            size="sm"
+            onClick={handleDelete}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs !bg-red-500 hover:!bg-red-600 !text-white"
+          >
             {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

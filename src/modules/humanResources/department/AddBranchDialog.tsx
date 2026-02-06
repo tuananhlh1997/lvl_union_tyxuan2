@@ -1,13 +1,14 @@
 import { useState, useRef, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateBranch } from './departmentHooks'
+import { type Branch } from './departmentApi'
 
 interface AddBranchDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: (newItem: Branch) => void
 }
 
 export default function AddBranchDialog({ open, onOpenChange, onSuccess }: AddBranchDialogProps) {
@@ -43,14 +44,15 @@ export default function AddBranchDialog({ open, onOpenChange, onSuccess }: AddBr
   const handleSubmit = async () => {
     if (!validateForm()) return
     try {
-      await createMutation.mutateAsync(formData)
+      const response = await createMutation.mutateAsync(formData)
       toast({
         title: 'Thành công',
         description: 'Thêm ngành thành công',
         variant: 'success',
       })
       onOpenChange(false)
-      onSuccess()
+      // Manual optimistic update
+      onSuccess(formData as unknown as Branch)
     } catch (err) {
       const errorMsg = (err as any)?.response?.data?.messageVi || 'Thêm ngành thất bại'
       toast({
@@ -62,15 +64,19 @@ export default function AddBranchDialog({ open, onOpenChange, onSuccess }: AddBr
   }
 
   return (
-    <Dialog open={open}>
-      <DialogContent className="max-w-sm p-2" onEscapeKeyDown={() => onOpenChange(false)}>
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-sm font-bold">Thêm Ngành</DialogTitle>
-        </DialogHeader>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>Thêm Ngành</DialogTitle></VisuallyHidden>
 
-        <div className="space-y-1">
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-2.5 bg-blue-600">
+          <span className="text-sm font-medium text-white">Thêm Ngành</span>
+          <button onClick={() => onOpenChange(false)} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+        </div>
+
+        <div className="p-4 space-y-3">
           <div>
-            <label className="text-xs font-medium block mb-0.5">Mã Ngành <span className="text-red-500">*</span></label>
+            <label className="text-xs text-gray-600 mb-1 block">Mã Ngành <span className="text-red-500">*</span></label>
             <input
               ref={idInputRef}
               type="text"
@@ -79,14 +85,13 @@ export default function AddBranchDialog({ open, onOpenChange, onSuccess }: AddBr
                 setFormData({ ...formData, branch_ID: e.target.value })
                 if (fieldErrors.branch_ID) setFieldErrors({ ...fieldErrors, branch_ID: '' })
               }}
-              className={`w-full px-2 py-1 border rounded text-xs focus:outline-none focus:ring-1 ${
-                fieldErrors.branch_ID ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-gray-400'
-              }`}
+              className={`w-full px-2.5 py-1.5 text-sm border rounded hover:border-blue-400 focus:outline-none focus:ring-1 ${fieldErrors.branch_ID ? 'border-red-500 focus:ring-red-200 bg-red-50' : 'border-gray-300 focus:ring-blue-300'
+                }`}
             />
-            {fieldErrors.branch_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.branch_ID}</p>}
+            {fieldErrors.branch_ID && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.branch_ID}</p>}
           </div>
           <div>
-            <label className="text-xs font-medium block mb-0.5">Tên Ngành <span className="text-red-500">*</span></label>
+            <label className="text-xs text-gray-600 mb-1 block">Tên Ngành <span className="text-red-500">*</span></label>
             <input
               type="text"
               value={formData.branch_Name}
@@ -94,22 +99,22 @@ export default function AddBranchDialog({ open, onOpenChange, onSuccess }: AddBr
                 setFormData({ ...formData, branch_Name: e.target.value })
                 if (fieldErrors.branch_Name) setFieldErrors({ ...fieldErrors, branch_Name: '' })
               }}
-              className={`w-full px-2 py-1 border rounded text-xs focus:outline-none focus:ring-1 ${
-                fieldErrors.branch_Name ? 'border-red-500 focus:ring-red-500' : 'border-gray-300 focus:ring-gray-400'
-              }`}
+              className={`w-full px-2.5 py-1.5 text-sm border rounded hover:border-blue-400 focus:outline-none focus:ring-1 ${fieldErrors.branch_Name ? 'border-red-500 focus:ring-red-200 bg-red-50' : 'border-gray-300 focus:ring-blue-300'
+                }`}
             />
-            {fieldErrors.branch_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.branch_Name}</p>}
+            {fieldErrors.branch_Name && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.branch_Name}</p>}
           </div>
         </div>
 
-        <DialogFooter className="gap-1.5 pt-1.5">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-7 !text-xs !px-2">
+        {/* Footer */}
+        <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} className="h-7 px-3 text-xs">
             Hủy
           </Button>
-          <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-7 !text-xs !px-2">
+          <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="h-7 px-3 text-xs !bg-blue-600 hover:!bg-blue-700 !text-white">
             {createMutation.isPending ? 'Đang thêm...' : 'Thêm'}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

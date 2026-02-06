@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateRatingMoney } from './hooks'
 import { useRatings } from '@/modules/category/rating/hooks'
@@ -8,17 +8,18 @@ import { usePositions } from '@/modules/category/position/hooks'
 import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
 import { Combobox } from '@/components/ui/combobox'
+import { type RatingMoney } from './api'
 
 interface AddRatingMoneyDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: (newItem: RatingMoney) => void
 }
 
 export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: AddRatingMoneyDialogProps) {
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
   const { toast } = useToast()
-  const createRatingMoneyMutation = useCreateRatingMoney()
+  const createMutation = useCreateRatingMoney()
   const { data: ratings = [] } = useRatings()
   const { data: positions = [] } = usePositions()
   const user = useAuthStore((s) => s.user)
@@ -29,7 +30,7 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
     if (open) {
       setFormData({ rating_ID: '', position_ID: '', rating_Money: '' })
       setFieldErrors({})
-      createRatingMoneyMutation.reset()
+      createMutation.reset()
     }
   }, [open])
 
@@ -44,46 +45,51 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
 
   const handleSubmit = async () => {
     if (!validateForm()) return
-    const selectedRating = ratings.find(r => r.rating_ID === formData.rating_ID)
+    const selectedRating = ratings.find((r: any) => r.rating_ID === formData.rating_ID)
     if (!selectedRating) return
+
     try {
-      await createRatingMoneyMutation.mutateAsync({
+      const newItem = {
         position_ID: formData.position_ID,
         rating_Serial_Key: selectedRating.rating_Serial_Key,
         rating_Money: parseFloat(formData.rating_Money),
         user_Serial_Key: user?.user_ID || '',
-      })
-      toast({
-        title: t.ratingMoney.success,
-        description: t.ratingMoney.addSuccess,
-        variant: 'success',
-      })
-      onSuccess()
+      }
+      await createMutation.mutateAsync(newItem)
+
+      toast({ title: t.ratingMoney.success, description: t.ratingMoney.addSuccess, variant: 'success' })
       onOpenChange(false)
-    } catch (err) {
-      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.ratingMoney.addFailed
-      toast({
-        title: t.ratingMoney.error,
-        description: errorMsg,
-        variant: 'destructive',
+
+      onSuccess({
+        ...newItem,
+        rating_ID: formData.rating_ID,
+        application_Date: new Date().toISOString(),
+        modified_Date: new Date().toISOString(),
       })
+    } catch (err) {
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.ratingMoney.addFailed
+      if (errorMsg) {
+        toast({ title: t.ratingMoney.error, description: errorMsg, variant: 'destructive' })
+      }
     }
   }
 
-  const ratingOptions = ratings.map(r => ({ value: r.rating_ID, label: `${r.rating_ID} - ${r.rating_Name}` }))
-  const positionOptions = positions.map(p => ({ value: p.position_ID, label: `${p.position_ID} - ${p.position_Name}` }))
+  const ratingOptions = ratings.map((r: any) => ({ value: r.rating_ID, label: `${r.rating_ID} - ${r.rating_Name}` }))
+  const positionOptions = positions.map((p: any) => ({ value: p.position_ID, label: `${p.position_ID} - ${p.position_Name}` }))
 
   return (
-    <Dialog open={open}>
-      <DialogContent className="sm:max-w-md p-3" onEscapeKeyDown={() => onOpenChange(false)}>
-        <DialogDescription className="sr-only">Add rating money dialog</DialogDescription>
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">{t.ratingMoney.add} {t.ratingMoney.title}</DialogTitle>
-        </DialogHeader>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[400px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>{t.ratingMoney.add} {t.ratingMoney.title}</DialogTitle></VisuallyHidden>
 
-        <div className="space-y-2">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-blue-600">
+          <span className="text-sm font-medium text-white">{t.ratingMoney.add} {t.ratingMoney.title}</span>
+          <button onClick={() => onOpenChange(false)} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+        </div>
+
+        <div className="p-3 space-y-2.5">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.rating.title} <span className="text-red-500">*</span></label>
+            <label className="text-xs text-gray-600 mb-1 block">{t.rating.title}<span className="text-red-500">*</span></label>
             <Combobox
               options={ratingOptions}
               value={formData.rating_ID}
@@ -92,12 +98,12 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
                 if (fieldErrors.rating_ID) setFieldErrors({ ...fieldErrors, rating_ID: '' })
               }}
               placeholder={t.rating.title}
-              compact
             />
-            {fieldErrors.rating_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.rating_ID}</p>}
+            {fieldErrors.rating_ID && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.rating_ID}</p>}
           </div>
+
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.title} <span className="text-red-500">*</span></label>
+            <label className="text-xs text-gray-600 mb-1 block">{t.position.title}<span className="text-red-500">*</span></label>
             <Combobox
               options={positionOptions}
               value={formData.position_ID}
@@ -106,12 +112,12 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
                 if (fieldErrors.position_ID) setFieldErrors({ ...fieldErrors, position_ID: '' })
               }}
               placeholder={t.position.title}
-              compact
             />
-            {fieldErrors.position_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.position_ID}</p>}
+            {fieldErrors.position_ID && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.position_ID}</p>}
           </div>
+
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.ratingMoney.name} <span className="text-red-500">*</span></label>
+            <label className="text-xs text-gray-600 mb-1 block">{t.ratingMoney.name}<span className="text-red-500">*</span></label>
             <input
               type="number"
               placeholder={t.ratingMoney.name}
@@ -120,23 +126,19 @@ export default function AddRatingMoneyDialog({ open, onOpenChange, onSuccess }: 
                 setFormData({ ...formData, rating_Money: e.target.value })
                 if (fieldErrors.rating_Money) setFieldErrors({ ...fieldErrors, rating_Money: '' })
               }}
-              className={`w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 ${
-                fieldErrors.rating_Money 
-                  ? 'border-red-500 focus:ring-red-500' 
-                  : 'border-gray-300 focus:ring-gray-400'
-              }`}
+              className={`w-full px-2.5 py-1.5 text-sm border rounded focus:outline-none focus:ring-1 ${fieldErrors.rating_Money ? 'border-red-300 focus:ring-red-200 bg-red-50' : 'border-gray-300 focus:ring-blue-300 focus:border-blue-400'
+                }`}
             />
-            {fieldErrors.rating_Money && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.rating_Money}</p>}
+            {fieldErrors.rating_Money && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.rating_Money}</p>}
           </div>
         </div>
-        <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-8 !text-xs">
-            {t.ratingMoney.cancel}
+
+        <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} className="h-7 px-3 text-xs">{t.ratingMoney.cancel}</Button>
+          <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="h-7 px-3 text-xs !bg-blue-600 hover:!bg-blue-700 !text-white">
+            {createMutation.isPending ? t.ratingMoney.adding : t.ratingMoney.add}
           </Button>
-          <Button size="sm" onClick={handleSubmit} disabled={createRatingMoneyMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {createRatingMoneyMutation.isPending ? t.ratingMoney.adding : t.ratingMoney.add}
-          </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

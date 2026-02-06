@@ -1,15 +1,16 @@
-import React, { useState, useRef, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useCreateDecided } from './hooks'
-import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
+import { useLanguage } from '@/shared/i18n/useLanguage'
+import { type Decided } from './api'
 
 interface AddDecidedDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: (newItem: Decided) => void
 }
 
 export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddDecidedDialogProps) {
@@ -19,14 +20,14 @@ export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddD
   const user = useAuthStore((s) => s.user)
   const [formData, setFormData] = useState({ decided_Serial_Key: '', decided_Name: '', remark: '' })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const decidedKeyInputRef = useRef<HTMLInputElement>(null)
+  const codeInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (open) {
       setFormData({ decided_Serial_Key: '', decided_Name: '', remark: '' })
       setFieldErrors({})
       createMutation.reset()
-      setTimeout(() => decidedKeyInputRef.current?.focus(), 0)
+      setTimeout(() => codeInputRef.current?.focus(), 0)
     }
   }, [open])
 
@@ -41,98 +42,90 @@ export default function AddDecidedDialog({ open, onOpenChange, onSuccess }: AddD
   const handleSubmit = async () => {
     if (!validateForm()) return
     try {
-      await createMutation.mutateAsync({
+      const newItem = {
         decided_Serial_Key: formData.decided_Serial_Key,
         decided_Name: formData.decided_Name,
-        remark: formData.remark || null,
-      })
-      toast({
-        title: t.decided.success,
-        description: t.decided.addSuccess,
-        variant: 'success',
-      })
+        remark: formData.remark,
+        user_Serial_Key: user?.user_ID || '',
+      }
+      await createMutation.mutateAsync(newItem)
+
+      toast({ title: t.decided.success, description: t.decided.addSuccess, variant: 'success' })
       onOpenChange(false)
-      onSuccess()
-      setFormData({ decided_Serial_Key: '', decided_Name: '', remark: '' })
-      setFieldErrors({})
-    } catch (err) {
-      const errorMsg = (err?.response?.data?.messageVi || err?.response?.data?.message || t.decided.addFailed)
-      toast({
-        title: t.decided.error,
-        description: errorMsg,
-        variant: 'destructive',
+      onSuccess({
+        ...newItem,
+        modified_Date: new Date().toISOString(),
       })
+    } catch (err) {
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.decided.addFailed
+      if (errorMsg) {
+        toast({ title: t.decided.error, description: errorMsg, variant: 'destructive' })
+      }
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm p-3">
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">{t.decided.add} {t.decided.title}</DialogTitle>
-          <DialogDescription className="sr-only">Thêm quyết định mới</DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-sm p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>{t.decided.add} {t.decided.title}</DialogTitle></VisuallyHidden>
 
-        <div className="space-y-2">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-blue-600">
+          <span className="text-sm font-medium text-white">{t.decided.add} {t.decided.title}</span>
+          <button onClick={() => onOpenChange(false)} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+        </div>
+
+        <div className="p-3 space-y-2.5">
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.decided.code} <span className="text-red-500">*</span></label>
+            <label className="text-xs text-gray-600 mb-1 block">{t.decided.code}<span className="text-red-500">*</span></label>
             <input
-              ref={decidedKeyInputRef}
+              ref={codeInputRef}
               type="text"
               placeholder={t.decided.code}
               value={formData.decided_Serial_Key}
               onChange={(e) => {
-                setFormData({ ...formData, decided_Serial_Key: e.target.value })
+                setFormData({ ...formData, decided_Serial_Key: e.target.value });
                 if (fieldErrors.decided_Serial_Key) setFieldErrors({ ...fieldErrors, decided_Serial_Key: '' })
               }}
-              className={`w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 ${
-                fieldErrors.decided_Serial_Key 
-                  ? 'border-red-500 focus:ring-red-500' 
-                  : 'border-gray-300 focus:ring-gray-400'
-              }`}
+              className={`w-full px-2.5 py-1.5 text-sm border rounded focus:outline-none focus:ring-1 ${fieldErrors.decided_Serial_Key ? 'border-red-300 focus:ring-red-200 bg-red-50' : 'border-gray-300 focus:ring-blue-300 focus:border-blue-400'
+                }`}
             />
-            {fieldErrors.decided_Serial_Key && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.decided_Serial_Key}</p>}
+            {fieldErrors.decided_Serial_Key && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.decided_Serial_Key}</p>}
           </div>
+
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.decided.name} <span className="text-red-500">*</span></label>
+            <label className="text-xs text-gray-600 mb-1 block">{t.decided.name}<span className="text-red-500">*</span></label>
             <input
               type="text"
               placeholder={t.decided.name}
               value={formData.decided_Name}
               onChange={(e) => {
-                setFormData({ ...formData, decided_Name: e.target.value })
+                setFormData({ ...formData, decided_Name: e.target.value });
                 if (fieldErrors.decided_Name) setFieldErrors({ ...fieldErrors, decided_Name: '' })
               }}
-              className={`w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 ${
-                fieldErrors.decided_Name 
-                  ? 'border-red-500 focus:ring-red-500' 
-                  : 'border-gray-300 focus:ring-gray-400'
-              }`}
+              className={`w-full px-2.5 py-1.5 text-sm border rounded focus:outline-none focus:ring-1 ${fieldErrors.decided_Name ? 'border-red-300 focus:ring-red-200 bg-red-50' : 'border-gray-300 focus:ring-blue-300 focus:border-blue-400'
+                }`}
             />
-            {fieldErrors.decided_Name && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.decided_Name}</p>}
+            {fieldErrors.decided_Name && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.decided_Name}</p>}
           </div>
+
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.decided.remark}</label>
+            <label className="text-xs text-gray-600 mb-1 block">{t.decided.remark}</label>
             <input
               type="text"
               placeholder={t.decided.remark}
               value={formData.remark}
               onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
-              className="w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 focus:ring-gray-400"
+              className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-300 focus:border-blue-400"
             />
           </div>
         </div>
-        <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={(e) => {
-            e.stopPropagation()
-            onOpenChange(false)
-          }} className="!h-8 !text-xs">
-            {t.decided.cancel}
-          </Button>
-          <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
+
+        <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} className="h-7 px-3 text-xs">{t.decided.cancel}</Button>
+          <Button size="sm" onClick={handleSubmit} disabled={createMutation.isPending} className="h-7 px-3 text-xs !bg-blue-600 hover:!bg-blue-700 !text-white">
             {createMutation.isPending ? t.decided.adding : t.decided.add}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

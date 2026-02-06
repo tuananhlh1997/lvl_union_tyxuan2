@@ -29,8 +29,8 @@ export const useYearRatingByDepartment = (departmentId?: string, year?: number, 
       return res.data.data || []
     },
     enabled: enabled && !!departmentId,
-    staleTime: 0,
-    gcTime: 0,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
   })
@@ -44,8 +44,8 @@ export const useYearRatingByPerson = (personId?: string, year?: number, enabled:
       return res.data.data || []
     },
     enabled: enabled && !!personId,
-    staleTime: 0,
-    gcTime: 0,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
   })
@@ -82,8 +82,8 @@ export const useYearRatingByFactory = (factory?: string, year?: number, enabled:
       return res.data.data || []
     },
     enabled: enabled && !!factory,
-    staleTime: 0,
-    gcTime: 0,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
   })

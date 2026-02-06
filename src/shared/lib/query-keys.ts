@@ -7,7 +7,7 @@ export const queryKeys = {
   },
   menu: {
     all: ['menu'] as const,
-    list: () => [...queryKeys.menu.all, 'list'] as const,
+    list: (systemType?: string) => [...queryKeys.menu.all, 'list', systemType || 'HR'] as const,
     permissions: (roleId: string) => [...queryKeys.menu.all, 'permissions', roleId] as const,
   },
   user: {

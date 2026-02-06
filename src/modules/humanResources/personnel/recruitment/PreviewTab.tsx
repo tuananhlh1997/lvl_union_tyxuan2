@@ -5,7 +5,6 @@ import { StandardDataTable } from '@/shared/components/StandardDataTable'
 import type { ColDef } from 'ag-grid-community'
 import { supabase, type RecruitmentPreview } from './supabase'
 import { useToast } from '@/components/ui/use-toast'
-import AccessPasswordManager from './AccessPasswordManager'
 
 interface PreviewTabProps {
   onTransferToMain: (data: RecruitmentPreview[]) => void
@@ -247,7 +246,6 @@ export default function PreviewTab({ onTransferToMain, isActive }: PreviewTabPro
             <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? 'animate-spin' : ''}`} />
             Tải lại
           </Button>
-          <AccessPasswordManager />
         </div>
         <div className="text-xs text-gray-600">
           Tổng: {data.length} bản ghi

@@ -16,11 +16,11 @@ export const getNationsApi = () =>
 export const createNationApi = (data: Omit<Nation, 'modified_Date'>) =>
   axiosInstance.post('/category/Nation', data)
 
-export const updateNationApi = (nationKey: string, data: Omit<Nation, 'modified_Date'>) =>
-  axiosInstance.put(`/category/Nation/${nationKey}`, data)
+export const updateNationApi = (stateSerialKey: string, nationSerialKey: string, data: Omit<Nation, 'modified_Date'>) =>
+  axiosInstance.put(`/category/Nation/${stateSerialKey}/${nationSerialKey}`, data)
 
-export const deleteNationApi = (nationKey: string) =>
-  axiosInstance.delete(`/category/Nation/${nationKey}`)
+export const deleteNationApi = (stateSerialKey: string, nationSerialKey: string) =>
+  axiosInstance.delete(`/category/Nation/${stateSerialKey}/${nationSerialKey}`)
 
 export const exportNationsExcelApi = (data: Array<{ state_Name: string; nation_Serial_Key: string; nation_Name: string }>) =>
   axiosInstance.post('/category/Nation/export-excel', { data }, { responseType: 'blob' })

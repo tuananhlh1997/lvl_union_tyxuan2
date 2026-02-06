@@ -1,19 +1,19 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteQualification } from './hooks'
-import type { Qualification } from './api'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import { type Qualification } from './api'
 
 interface DeleteQualificationDialogProps {
   open: boolean
-  onOpenChange: (open: boolean) => void
-  onSuccess: () => void
   data: Qualification | null
+  onOpenChange: (open: boolean) => void
+  onSuccess: (deletedId: string) => void
 }
 
-export default function DeleteQualificationDialog({ open, onOpenChange, onSuccess, data }: DeleteQualificationDialogProps) {
+export default function DeleteQualificationDialog({ open, data, onOpenChange, onSuccess }: DeleteQualificationDialogProps) {
   const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteQualification()
@@ -22,43 +22,49 @@ export default function DeleteQualificationDialog({ open, onOpenChange, onSucces
     if (!data) return
     try {
       await deleteMutation.mutateAsync(data.qualification_ID)
-      toast({
-        title: t.qualification.success,
-        description: t.qualification.deleteSuccess,
-        variant: 'success',
-      })
+      toast({ title: t.qualification.success, description: t.qualification.deleteSuccess, variant: 'success' })
       onOpenChange(false)
-      onSuccess()
+      onSuccess(data.qualification_ID)
     } catch (err) {
-      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.qualification.deleteFailed
-      toast({
-        title: t.qualification.error,
-        description: errorMsg,
-        variant: 'destructive',
-      })
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.qualification.deleteFailed
+      if (errorMsg) {
+        toast({ title: t.qualification.error, description: errorMsg, variant: 'destructive' })
+      }
     }
   }
 
   if (!data) return null
 
   return (
-    <Dialog open={open}>
-      <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
-        <DialogDescription className="sr-only">Delete qualification confirmation dialog</DialogDescription>
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">{t.qualification.confirmDelete}</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-gray-700">
-          {t.qualification.deleteMessage} <strong>{data.qualification_Name}</strong>?
-        </p>
-        <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[280px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>{t.qualification.confirmDelete}</DialogTitle></VisuallyHidden>
+
+        <div className="p-4 text-center">
+          <h3 className="text-sm font-semibold text-gray-800 mb-1">{t.qualification.confirmDelete}</h3>
+          <p className="text-xs text-gray-500">{t.qualification.deleteMessage}</p>
+          <p className="text-sm font-medium text-red-600 mt-2">"{data.qualification_Name}"</p>
+        </div>
+
+        <div className="flex gap-2 px-4 pb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs"
+          >
             {t.qualification.cancel}
           </Button>
-          <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
+          <Button
+            size="sm"
+            onClick={handleDelete}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs !bg-red-500 hover:!bg-red-600 !text-white"
+          >
             {deleteMutation.isPending ? t.qualification.deleting : t.qualification.delete}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

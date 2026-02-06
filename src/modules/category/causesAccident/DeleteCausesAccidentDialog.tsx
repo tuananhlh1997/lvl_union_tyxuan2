@@ -1,19 +1,20 @@
 import React from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
-import { useDeleteCausesAccident, type CausesAccident } from './hooks'
+import { useDeleteCausesAccident } from './hooks'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import { type CausesAccident } from './api'
 
 interface DeleteCausesAccidentDialogProps {
   open: boolean
-  onOpenChange: (open: boolean) => void
-  onSuccess: () => void
   data: CausesAccident | null
+  onOpenChange: (open: boolean) => void
+  onSuccess: (deletedId: string) => void
 }
 
-export default function DeleteCausesAccidentDialog({ open, onOpenChange, onSuccess, data }: DeleteCausesAccidentDialogProps) {
-  const { t, language } = useLanguage()
+export default function DeleteCausesAccidentDialog({ open, data, onOpenChange, onSuccess }: DeleteCausesAccidentDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteCausesAccident()
 
@@ -27,7 +28,7 @@ export default function DeleteCausesAccidentDialog({ open, onOpenChange, onSucce
         variant: 'success',
       })
       onOpenChange(false)
-      onSuccess()
+      onSuccess(data.causes_Accident_ID)
     } catch (err) {
       const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.causesAccident.deleteFailed
       if (errorMsg) {
@@ -43,22 +44,35 @@ export default function DeleteCausesAccidentDialog({ open, onOpenChange, onSucce
   if (!data) return null
 
   return (
-    <Dialog open={open}>
-      <DialogContent className="sm:max-w-sm p-3" onEscapeKeyDown={() => onOpenChange(false)}>
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">{t.causesAccident.confirmDelete}</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-gray-700">
-          {t.causesAccident.deleteMessage} <strong>{data.causes_Accident_Name}</strong>?
-        </p>
-        <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[280px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>{t.causesAccident.confirmDelete}</DialogTitle></VisuallyHidden>
+
+        <div className="p-4 text-center">
+          <h3 className="text-sm font-semibold text-gray-800 mb-1">{t.causesAccident.confirmDelete}</h3>
+          <p className="text-xs text-gray-500">{t.causesAccident.deleteMessage}</p>
+          <p className="text-sm font-medium text-red-600 mt-2">"{data.causes_Accident_Name}"</p>
+        </div>
+
+        <div className="flex gap-2 px-4 pb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs"
+          >
             {t.causesAccident.cancel}
           </Button>
-          <Button size="sm" variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending} className="!h-8 !text-xs">
+          <Button
+            size="sm"
+            onClick={handleDelete}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs !bg-red-500 hover:!bg-red-600 !text-white"
+          >
             {deleteMutation.isPending ? t.causesAccident.deleting : t.causesAccident.delete}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

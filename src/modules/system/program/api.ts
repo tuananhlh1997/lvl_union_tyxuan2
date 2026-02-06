@@ -9,8 +9,8 @@ export interface WebMenu {
   icon: string
   menu_Level: number
   sort_Order: number
+  software: string
   is_Active: boolean
-  children: WebMenu[]
 }
 
 export const getMenusApi = () =>
@@ -23,6 +23,7 @@ export interface CreateMenuData {
   path: string | null
   icon: string
   sort_Order: number
+  software: string
   is_Active: boolean
 }
 
@@ -36,6 +37,7 @@ export interface UpdateMenuData {
   path: string | null
   icon: string
   sort_Order: number
+  software: string
   is_Active: boolean
 }
 
@@ -44,3 +46,11 @@ export const updateMenuApi = (menuId: string, data: UpdateMenuData) =>
 
 export const deleteMenuApi = (menuId: string) =>
   axiosInstance.delete(`/WebMenu/${menuId}`)
+
+export interface Program {
+  id: string
+  name: string
+}
+
+export const getProgramsApi = () =>
+  axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: Program[] }>('/WebMenu')

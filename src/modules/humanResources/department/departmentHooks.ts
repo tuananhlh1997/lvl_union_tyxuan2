@@ -26,9 +26,6 @@ export const useCreateDepartment = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: createDepartmentApi,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['departments'] })
-    },
   })
 }
 
@@ -36,9 +33,6 @@ export const useUpdateDepartment = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) => updateDepartmentApi(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['departments'] })
-    },
   })
 }
 
@@ -46,9 +40,6 @@ export const useDeleteDepartment = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: deleteDepartmentApi,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['departments'] })
-    },
   })
 }
 
@@ -74,9 +65,6 @@ export const useCreateBranch = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: createBranchApi,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['departmentBranches'] })
-    },
   })
 }
 
@@ -84,9 +72,6 @@ export const useUpdateBranch = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) => updateBranchApi(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['departmentBranches'] })
-    },
   })
 }
 
@@ -94,9 +79,6 @@ export const useDeleteBranch = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: deleteBranchApi,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['departmentBranches'] })
-    },
   })
 }
 

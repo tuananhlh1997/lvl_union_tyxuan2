@@ -1,56 +1,76 @@
 import React from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
-import { useDeleteRatingMoney, type RatingMoney } from './hooks'
+import { useDeleteRatingMoney } from './hooks'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import { type RatingMoney } from './api'
 
 interface DeleteRatingMoneyDialogProps {
   open: boolean
-  onOpenChange: (open: boolean) => void
-  onSuccess: () => void
   data: RatingMoney | null
+  onOpenChange: (open: boolean) => void
+  onSuccess: (deletedId: string) => void
 }
 
-export default function DeleteRatingMoneyDialog({ open, onOpenChange, onSuccess, data }: DeleteRatingMoneyDialogProps) {
-  const { t, language } = useLanguage()
+export default function DeleteRatingMoneyDialog({ open, data, onOpenChange, onSuccess }: DeleteRatingMoneyDialogProps) {
+  const { t } = useLanguage()
   const { toast } = useToast()
   const deleteMutation = useDeleteRatingMoney()
 
   const handleDelete = async () => {
     if (!data) return
-
     try {
-      await deleteMutation.mutateAsync({ positionId: data.position_ID, ratingSerialKey: data.rating_Serial_Key })
+      await deleteMutation.mutateAsync({
+        positionId: data.position_ID,
+        ratingSerialKey: data.rating_Serial_Key
+      })
       toast({ title: t.ratingMoney.success, description: t.ratingMoney.deleteSuccess, variant: 'success' })
-      onSuccess()
       onOpenChange(false)
-    } catch (error: any) {
-      const errorMsg = language === 'vi' ? (error?.response?.data?.messageVi || error?.response?.data?.message) : (error?.response?.data?.message || error?.response?.data?.messageVi) || t.ratingMoney.deleteFailed
-      toast({ title: t.ratingMoney.error, description: errorMsg, variant: 'destructive' })
+      // Return composite ID for grid removal
+      onSuccess(`${data.position_ID}_${data.rating_Serial_Key}`)
+    } catch (err) {
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.ratingMoney.deleteFailed
+      if (errorMsg) {
+        toast({ title: t.ratingMoney.error, description: errorMsg, variant: 'destructive' })
+      }
     }
   }
 
+  if (!data) return null
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogDescription className="sr-only">Delete rating money confirmation dialog</DialogDescription>
-        <DialogHeader>
-          <DialogTitle>{t.ratingMoney.confirmDelete}</DialogTitle>
-        </DialogHeader>
-        <div className="py-4">
-          <p className="text-sm text-gray-600">
-            {t.ratingMoney.deleteMessage} <span className="font-semibold">{data?.position_ID} - {data?.rating_ID}</span>?
+      <DialogContent className="sm:max-w-[280px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>{t.ratingMoney.confirmDelete}</DialogTitle></VisuallyHidden>
+
+        <div className="p-4 text-center">
+          <h3 className="text-sm font-semibold text-gray-800 mb-1">{t.ratingMoney.confirmDelete}</h3>
+          <p className="text-xs text-gray-500">{t.ratingMoney.deleteMessage}</p>
+          <p className="text-sm font-medium text-red-600 mt-2">
+            "{data.rating_ID} - {data.position_ID} - {new Intl.NumberFormat('vi-VN').format(data.rating_Money)}"
           </p>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={deleteMutation.isPending}>
+
+        <div className="flex gap-2 px-4 pb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs"
+          >
             {t.ratingMoney.cancel}
           </Button>
-          <Button variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending}>
+          <Button
+            size="sm"
+            onClick={handleDelete}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs !bg-red-500 hover:!bg-red-600 !text-white"
+          >
             {deleteMutation.isPending ? t.ratingMoney.deleting : t.ratingMoney.delete}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

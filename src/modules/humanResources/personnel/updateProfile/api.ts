@@ -114,7 +114,7 @@ export const exportDataPersonsExcelApi = (request: ExportExcelRequest) =>
 export const checkBlacklistApi = (idNumber: string) =>
   axiosInstance.post<{ success: boolean; message: string; messageVi: string; data: boolean }>('/Common/check-blacklist', { idValue: idNumber })
 
-export const checkGenderApi = (data: { dateBorn: string; cccd: string; gender: string }) =>
+export const checkGenderApi = (data: { dateBorn: string; cccd: string; gender: boolean }) =>
   axiosInstance.post<{ success: boolean; message: string; messageVi: string; data: any }>('/Common/check-gender', data)
 
 export const getServerTimeApi = () =>

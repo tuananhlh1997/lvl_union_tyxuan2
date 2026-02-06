@@ -4,7 +4,7 @@ export interface State {
   state_Serial_Key: string
   state_ID: string
   state_Name: string
-  remark: string | null
+  remark?: string
   user_serial_Key: string
   modified_Date: string
 }
@@ -21,5 +21,5 @@ export const updateStateApi = (stateId: string, data: Omit<State, 'modified_Date
 export const deleteStateApi = (stateId: string) =>
   axiosInstance.delete(`/category/State/${stateId}`)
 
-export const exportStatesExcelApi = (data: Array<{ state_ID: string; state_Name: string; remark: string | null }>) =>
+export const exportStatesExcelApi = (data: Array<{ state_ID: string; state_Name: string }>) =>
   axiosInstance.post('/category/State/export-excel', { data }, { responseType: 'blob' })

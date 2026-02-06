@@ -14,12 +14,12 @@ export const qualificationAPI = {
     return response.data.data
   },
 
-  addQualification: async (data: Omit<Qualification, 'user_serial_Key' | 'modified_Date'>) => {
+  addQualification: async (data: Omit<Qualification, 'modified_Date'>) => {
     const response = await axiosInstance.post('/category/Qualification', data)
     return response.data
   },
 
-  updateQualification: async (id: string, data: Omit<Qualification, 'user_serial_Key' | 'modified_Date'>) => {
+  updateQualification: async (id: string, data: Omit<Qualification, 'modified_Date'>) => {
     const response = await axiosInstance.put(`/category/Qualification/${id}`, data)
     return response.data
   },

@@ -1,13 +1,13 @@
 import { type Branch } from './departmentApi'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useDeleteBranch } from './departmentHooks'
 
 interface DeleteBranchDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: (deletedId: string) => void
   data: Branch | null
 }
 
@@ -25,7 +25,7 @@ export default function DeleteBranchDialog({ open, onOpenChange, onSuccess, data
         variant: 'success',
       })
       onOpenChange(false)
-      onSuccess()
+      onSuccess(data.branch_ID)
     } catch (err) {
       const errorMsg = (err as any)?.response?.data?.messageVi || 'Xóa ngành thất bại'
       toast({
@@ -39,26 +39,34 @@ export default function DeleteBranchDialog({ open, onOpenChange, onSuccess, data
   if (!data) return null
 
   return (
-    <Dialog open={open}>
-      <DialogContent className="max-w-sm p-2" onEscapeKeyDown={() => onOpenChange(false)}>
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-sm font-bold">Xóa Ngành</DialogTitle>
-        </DialogHeader>
-
-        <div className="py-2">
-          <p className="text-xs">
-            Bạn có chắc chắn muốn xóa ngành <span className="font-bold">{data.branch_Name}</span> không?
-          </p>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[280px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>Xác nhận xóa</DialogTitle></VisuallyHidden>
+        <div className="p-4 text-center">
+          <h3 className="text-sm font-semibold text-gray-800 mb-1">Xác nhận xóa</h3>
+          <p className="text-xs text-gray-500">Bạn có chắc chắn muốn xóa ngành này?</p>
+          <p className="text-sm font-medium text-red-600 mt-2">"{data.branch_Name}"</p>
         </div>
 
-        <DialogFooter className="gap-1.5">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-7 !text-xs !px-2">
+        <div className="flex gap-2 px-4 pb-4">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs"
+          >
             Hủy
           </Button>
-          <Button size="sm" onClick={handleDelete} disabled={deleteMutation.isPending} className="!bg-red-600 hover:!bg-red-700 !text-white !h-7 !text-xs !px-2">
+          <Button
+            size="sm"
+            onClick={handleDelete}
+            disabled={deleteMutation.isPending}
+            className="flex-1 h-8 text-xs !bg-red-500 hover:!bg-red-600 !text-white"
+          >
             {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa'}
           </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

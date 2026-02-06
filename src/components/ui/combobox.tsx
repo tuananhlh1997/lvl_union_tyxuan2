@@ -17,17 +17,19 @@ interface ComboboxProps {
   allowCustom?: boolean
   width?: string
   inDialog?: boolean
+  className?: string
 }
 
-export function Combobox({ 
-  options, 
-  value, 
-  onValueChange, 
-  placeholder = "Select option...", 
+export function Combobox({
+  options,
+  value,
+  onValueChange,
+  placeholder = "Select option...",
   compact = false,
   allowCustom = false,
   width = "w-96",
-  inDialog = false
+  inDialog = false,
+  className
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
@@ -56,20 +58,20 @@ export function Combobox({
   // Scroll đến item đã chọn khi popover mở
   const handleOpenChange = (isOpen: boolean) => {
     setOpen(isOpen)
-    
+
     if (isOpen) {
       setTimeout(() => {
         if (!scrollRef.current) return
 
         const targetValue = value || lastValueRef.current
         if (!targetValue) return
-        
+
         try {
           const escapedValue = CSS.escape(targetValue)
           const selectedElement = scrollRef.current.querySelector(
             `[data-value="${escapedValue}"]`
           ) as HTMLElement
-          
+
           if (selectedElement) {
             selectedElement.scrollIntoView({
               block: 'center',
@@ -87,17 +89,17 @@ export function Combobox({
     return (
       <Popover open={open} onOpenChange={handleOpenChange} modal={inDialog}>
         <PopoverTrigger asChild>
-          <button className="w-full h-[27px] px-2 border rounded text-[11px] leading-tight font-normal focus:outline-none focus:ring-1 flex items-center justify-between bg-white border-gray-300 focus:ring-blue-400 hover:bg-gray-50">
+          <button className={cn("w-full h-[27px] px-2 border rounded text-[11px] leading-tight font-normal focus:outline-none focus:ring-1 flex items-center justify-between bg-white border-gray-300 focus:ring-blue-400 hover:bg-gray-50", className)}>
             <span className="truncate">
-              {value ? options.find(o => o.value === value)?.label : placeholder}
+              {value ? (options.find(o => o.value === value)?.label || value) : placeholder}
             </span>
             <ChevronsUpDown className="h-3 w-3 opacity-50 flex-shrink-0 ml-1" />
           </button>
         </PopoverTrigger>
-        <PopoverContent 
-          className={cn("p-0 pointer-events-auto", width, inDialog ? "z-[9999]" : "z-[9999]")} 
-          side="bottom" 
-          align="start" 
+        <PopoverContent
+          className={cn("p-0 pointer-events-auto", width, inDialog ? "z-[9999]" : "z-[9999]")}
+          side="bottom"
+          align="start"
           sideOffset={2}
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
@@ -147,11 +149,11 @@ export function Combobox({
                       value === option.value && "bg-blue-50"
                     )}
                   >
-                    <Check 
+                    <Check
                       className={cn(
                         "h-3 w-3 flex-shrink-0",
                         value === option.value ? "opacity-100 text-blue-600" : "opacity-0"
-                      )} 
+                      )}
                     />
                     <span className="flex-1 text-left">{option.label}</span>
                   </button>
@@ -182,20 +184,20 @@ export function Combobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between"
+          className={cn("w-full justify-between", className)}
         >
           <span className="truncate">
             {value
-              ? options.find((option) => option.value === value)?.label
+              ? (options.find((option) => option.value === value)?.label || value)
               : placeholder}
           </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent 
-        className={cn("p-0 pointer-events-auto", width, inDialog ? "z-[9999]" : "z-[100]")} 
-        side="bottom" 
-        align="start" 
+      <PopoverContent
+        className={cn("p-0 pointer-events-auto", width, inDialog ? "z-[9999]" : "z-[100]")}
+        side="bottom"
+        align="start"
         sideOffset={4}
       >
         <div className="p-2 border-b border-gray-200">

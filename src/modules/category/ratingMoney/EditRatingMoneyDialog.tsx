@@ -1,115 +1,113 @@
-import { useState, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { type RatingMoney } from './api'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateRatingMoney } from './hooks'
-import { useRatings } from '@/modules/category/rating/hooks'
-import { usePositions } from '@/modules/category/position/hooks'
-import { useLanguage } from '@/shared/i18n/useLanguage'
 import { useAuthStore } from '@/modules/auth/authStore'
-import { Combobox } from '@/components/ui/combobox'
+import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface EditRatingMoneyDialogProps {
   open: boolean
   data: RatingMoney | null
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: (updatedItem: RatingMoney) => void
 }
 
 export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSuccess }: EditRatingMoneyDialogProps) {
-  const { t, language } = useLanguage()
+  const { t } = useLanguage()
   const { toast } = useToast()
-  const updateRatingMoneyMutation = useUpdateRatingMoney()
-  const { data: ratings = [] } = useRatings()
-  const { data: positions = [] } = usePositions()
+  const updateMutation = useUpdateRatingMoney()
   const user = useAuthStore((s) => s.user)
-  const [formData, setFormData] = useState({ rating_Serial_Key: '', rating_ID: '', position_ID: '', rating_Money: '', application_Date: '' })
+  const [formData, setFormData] = useState({ rating_Money: '' })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const moneyInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (open && data) {
-      setFormData({ 
-        rating_Serial_Key: data.rating_Serial_Key,
-        rating_ID: data.rating_ID,
-        position_ID: data.position_ID,
-        rating_Money: data.rating_Money.toString(),
-        application_Date: data.application_Date.split('T')[0]
+      setFormData({
+        rating_Money: data.rating_Money.toString()
       })
       setFieldErrors({})
-      updateRatingMoneyMutation.reset()
+      updateMutation.reset()
+      setTimeout(() => moneyInputRef.current?.focus(), 0)
     }
   }, [open, data])
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
     if (!formData.rating_Money) errors.rating_Money = t.ratingMoney.nameRequired
-    if (!formData.application_Date) errors.application_Date = t.ratingMoney.nameRequired
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
 
   const handleSubmit = async () => {
-    if (!validateForm()) return
+    if (!validateForm() || !data) return
     try {
-      await updateRatingMoneyMutation.mutateAsync({
-        positionId: formData.position_ID,
-        ratingSerialKey: formData.rating_Serial_Key,
-        data: {
-          rating_Money: parseFloat(formData.rating_Money),
-          user_Serial_Key: user?.user_ID || '',
-        }
+      const updatedData = {
+        rating_Money: parseFloat(formData.rating_Money),
+        user_Serial_Key: user?.user_ID || '',
+      }
+
+      await updateMutation.mutateAsync({
+        positionId: data.position_ID,
+        ratingSerialKey: data.rating_Serial_Key,
+        data: updatedData
       })
-      toast({
-        title: t.ratingMoney.success,
-        description: t.ratingMoney.updateSuccess,
-        variant: 'success',
-      })
-      onSuccess()
+
+      toast({ title: t.ratingMoney.success, description: t.ratingMoney.updateSuccess, variant: 'success' })
       onOpenChange(false)
-    } catch (err) {
-      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.ratingMoney.updateFailed
-      toast({
-        title: t.ratingMoney.error,
-        description: errorMsg,
-        variant: 'destructive',
+      onSuccess({
+        ...data,
+        ...updatedData,
+        modified_Date: new Date().toISOString()
       })
+    } catch (err) {
+      const errorMsg = (err as any)?.response?.data?.messageVi || (err as any)?.response?.data?.message || t.ratingMoney.updateFailed
+      if (errorMsg) {
+        toast({ title: t.ratingMoney.error, description: errorMsg, variant: 'destructive' })
+      }
     }
   }
 
-  const ratingOptions = ratings.map(r => ({ value: r.rating_ID, label: `${r.rating_ID} - ${r.rating_Name}` }))
-  const positionOptions = positions.map(p => ({ value: p.position_ID, label: `${p.position_ID} - ${p.position_Name}` }))
+  if (!data) return null
 
   return (
-    <Dialog open={open}>
-      <DialogContent className="sm:max-w-md p-3" onEscapeKeyDown={() => onOpenChange(false)}>
-        <DialogDescription className="sr-only">Edit rating money dialog</DialogDescription>
-        <DialogHeader className="pb-1">
-          <DialogTitle className="text-base font-bold">{t.ratingMoney.edit} {t.ratingMoney.title}</DialogTitle>
-        </DialogHeader>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[400px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
+        <VisuallyHidden><DialogTitle>{t.ratingMoney.edit} {t.ratingMoney.title}</DialogTitle></VisuallyHidden>
 
-        <div className="space-y-2">
-          <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.rating.title}</label>
-            <input
-              type="text"
-              value={formData.rating_ID}
-              disabled
-              className="w-full px-2 py-1.5 border rounded text-xs bg-gray-100 text-gray-500 border-gray-300 cursor-not-allowed"
-            />
+        <div className="flex items-center justify-between px-4 py-2.5 bg-blue-600">
+          <span className="text-sm font-medium text-white">{t.ratingMoney.edit} {t.ratingMoney.title}</span>
+          <button onClick={() => onOpenChange(false)} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+        </div>
+
+        <div className="p-3 space-y-2.5">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs text-gray-600 mb-1 block">{t.rating.code}</label>
+              <input
+                type="text"
+                value={data.rating_ID}
+                disabled
+                className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded bg-gray-100 text-gray-500 cursor-not-allowed"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-gray-600 mb-1 block">{t.position.code}</label>
+              <input
+                type="text"
+                value={data.position_ID}
+                disabled
+                className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded bg-gray-100 text-gray-500 cursor-not-allowed"
+              />
+            </div>
           </div>
+
           <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.position.title}</label>
+            <label className="text-xs text-gray-600 mb-1 block">{t.ratingMoney.name}<span className="text-red-500">*</span></label>
             <input
-              type="text"
-              value={formData.position_ID}
-              disabled
-              className="w-full px-2 py-1.5 border rounded text-xs bg-gray-100 text-gray-500 border-gray-300 cursor-not-allowed"
-            />
-          </div>
-          <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.ratingMoney.name} <span className="text-red-500">*</span></label>
-            <input
+              ref={moneyInputRef}
               type="number"
               placeholder={t.ratingMoney.name}
               value={formData.rating_Money}
@@ -117,40 +115,19 @@ export default function EditRatingMoneyDialog({ open, data, onOpenChange, onSucc
                 setFormData({ ...formData, rating_Money: e.target.value })
                 if (fieldErrors.rating_Money) setFieldErrors({ ...fieldErrors, rating_Money: '' })
               }}
-              className={`w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 ${
-                fieldErrors.rating_Money 
-                  ? 'border-red-500 focus:ring-red-500' 
-                  : 'border-gray-300 focus:ring-gray-400'
-              }`}
+              className={`w-full px-2.5 py-1.5 text-sm border rounded focus:outline-none focus:ring-1 ${fieldErrors.rating_Money ? 'border-red-300 focus:ring-red-200 bg-red-50' : 'border-gray-300 focus:ring-blue-300 focus:border-blue-400'
+                }`}
             />
-            {fieldErrors.rating_Money && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.rating_Money}</p>}
-          </div>
-          <div>
-            <label className="text-xs font-medium block mb-1 text-gray-700">{t.ratingMoney.name} <span className="text-red-500">*</span></label>
-            <input
-              type="date"
-              value={formData.application_Date}
-              onChange={(e) => {
-                setFormData({ ...formData, application_Date: e.target.value })
-                if (fieldErrors.application_Date) setFieldErrors({ ...fieldErrors, application_Date: '' })
-              }}
-              className={`w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 ${
-                fieldErrors.application_Date 
-                  ? 'border-red-500 focus:ring-red-500' 
-                  : 'border-gray-300 focus:ring-gray-400'
-              }`}
-            />
-            {fieldErrors.application_Date && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.application_Date}</p>}
+            {fieldErrors.rating_Money && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.rating_Money}</p>}
           </div>
         </div>
-        <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="!h-8 !text-xs">
-            {t.ratingMoney.cancel}
+
+        <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
+          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} className="h-7 px-3 text-xs">{t.ratingMoney.cancel}</Button>
+          <Button size="sm" onClick={handleSubmit} disabled={updateMutation.isPending} className="h-7 px-3 text-xs !bg-blue-600 hover:!bg-blue-700 !text-white">
+            {updateMutation.isPending ? t.ratingMoney.updating : t.ratingMoney.update}
           </Button>
-          <Button size="sm" onClick={handleSubmit} disabled={updateRatingMoneyMutation.isPending} className="!bg-blue-600 hover:!bg-blue-700 !text-white !h-8 !text-xs">
-            {updateRatingMoneyMutation.isPending ? t.ratingMoney.updating : t.ratingMoney.update}
-          </Button>
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   )

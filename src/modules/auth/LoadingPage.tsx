@@ -1,54 +1,53 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import lottie from 'lottie-web';
+import { useEffect, useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import Lottie from 'lottie-react';
 import { ProtectedRoute } from '@/app/components/ProtectedRoute';
 
 function LoadingPageContent() {
   const navigate = useNavigate();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const animationRef = useRef<any>(null);
+  const location = useLocation();
+  const [animationData, setAnimationData] = useState<any>(null);
+  const isCDRoute = location.pathname.startsWith('/CD');
 
   useEffect(() => {
     document.body.style.overflow = 'hidden';
-    
+
+    // Load animation data
     fetch('/shoe.json')
       .then(res => res.json())
       .then(data => {
-        if (containerRef.current) {
-          if (animationRef.current) {
-            animationRef.current.destroy();
-          }
-          containerRef.current.innerHTML = '';
-          data.layers = data.layers.filter((layer: any) => layer.nm !== 'bacground Outlines');
-          animationRef.current = lottie.loadAnimation({
-            container: containerRef.current,
-            renderer: 'svg',
-            loop: true,
-            autoplay: true,
-            animationData: data,
-          });
-        }
+        // Filter out unwanted layer
+        data.layers = data.layers.filter((layer: any) => layer.nm !== 'bacground Outlines');
+        setAnimationData(data);
+      })
+      .catch(error => {
+        console.error('Error loading animation:', error);
       });
 
     return () => {
       document.body.style.overflow = 'auto';
-      if (animationRef.current) {
-        animationRef.current.destroy();
-      }
     };
   }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      navigate('/');
+      const redirectPath = isCDRoute ? '/CD' : '/home';
+      navigate(redirectPath);
     }, 2000);
 
     return () => clearTimeout(timer);
-  }, [navigate]);
+  }, [navigate, isCDRoute]);
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-white">
-      <div ref={containerRef} className="w-96 h-96" />
+    <div className="fixed inset-0 flex flex-col items-center justify-center bg-white">
+      {animationData && (
+        <Lottie
+          animationData={animationData}
+          loop={true}
+          autoplay={true}
+          style={{ width: 384, height: 384 }} // w-96 h-96 = 384px
+        />
+      )}
     </div>
   );
 }

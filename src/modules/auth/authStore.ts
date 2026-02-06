@@ -9,11 +9,18 @@ interface AuthState {
   // Persist vào localStorage
   user: User | null;
   isAuthenticated: boolean;
+  systemType: 'HR' | 'CD';
+
+  isAutoLogin: boolean;
+  ipAddress: string | null;
 
   // Actions
-  setAuth: (token: string, user: User) => void;
+  setAuth: (token: string, user: User, ipAddress?: string) => void;
   clearAuth: () => void;
   updateToken: (token: string) => void;
+  setSystemType: (type: 'HR' | 'CD') => void;
+  setIsAutoLogin: (isAuto: boolean) => void;
+  setIpAddress: (ip: string) => void;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -22,12 +29,16 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       user: null,
       isAuthenticated: false,
+      systemType: 'HR',
+      isAutoLogin: false,
+      ipAddress: null,
 
-      setAuth: (token, user) =>
+      setAuth: (token, user, ipAddress) =>
         set({
           accessToken: token,
           user,
           isAuthenticated: true,
+          ipAddress, // Only set if provided
         }),
 
       clearAuth: () =>
@@ -35,9 +46,17 @@ export const useAuthStore = create<AuthState>()(
           accessToken: null,
           user: null,
           isAuthenticated: false,
+          systemType: 'HR',
+          isAutoLogin: false,
+          ipAddress: null,
         }),
 
       updateToken: (token) => set({ accessToken: token }),
+
+      setSystemType: (type) => set({ systemType: type }),
+
+      setIsAutoLogin: (isAuto) => set({ isAutoLogin: isAuto }),
+      setIpAddress: (ip) => set({ ipAddress: ip }),
     }),
     {
       name: "auth-storage",
@@ -46,6 +65,9 @@ export const useAuthStore = create<AuthState>()(
       partialize: (state) => ({
         user: state.user,
         isAuthenticated: state.isAuthenticated,
+        systemType: state.systemType,
+        isAutoLogin: state.isAutoLogin,
+        ipAddress: state.ipAddress,
       }),
     }
   )

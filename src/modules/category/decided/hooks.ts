@@ -1,63 +1,34 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { decidedAPI, type Decided, type DecidedRequest, type DecidedExport } from "./api";
-
-const QUERY_KEY = ["decideds"];
+import { useQuery, useMutation } from '@tanstack/react-query'
+import { getDecidedsApi, createDecidedApi, updateDecidedApi, deleteDecidedApi, type Decided } from './api'
 
 export const useDecideds = () => {
   return useQuery({
-    queryKey: QUERY_KEY,
+    queryKey: ['decideds'],
     queryFn: async () => {
-      const response = await decidedAPI.getAll();
-      return response.data;
+      const res = await getDecidedsApi()
+      return res.data?.data || []
     },
-  });
-};
+  })
+}
 
+// Optimistic updates handled in components
 export const useCreateDecided = () => {
-  const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: (data: DecidedRequest) => decidedAPI.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-    },
-  });
-};
+    mutationFn: (data: Omit<Decided, 'modified_Date'>) => createDecidedApi(data),
+  })
+}
 
 export const useUpdateDecided = () => {
-  const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: ({
-      decided_Serial_Key,
-      data,
-    }: {
-      decided_Serial_Key: string;
-      data: DecidedRequest;
-    }) => decidedAPI.update(decided_Serial_Key, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-    },
-  });
-};
+    mutationFn: ({ id, data }: { id: string; data: Omit<Decided, 'modified_Date'> }) => updateDecidedApi(id, data),
+  })
+}
 
 export const useDeleteDecided = () => {
-  const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: (decided_Serial_Key: string) =>
-      decidedAPI.delete(decided_Serial_Key),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-    },
+    mutationFn: (id: string) => deleteDecidedApi(id),
     onError: (error) => {
-      throw error;
+      throw error // Let component handle error
     },
-  });
-};
-
-export const useExportDecidedsExcel = () => {
-  return useMutation({
-    mutationFn: (data: DecidedExport[]) => decidedAPI.exportExcel(data),
-  });
-};
+  })
+}

@@ -138,10 +138,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tableCellYearText: {
-    paddingTop: 5,
-    textAlign: 'center',
-  },
   headerCellMerged: {
     height: 36,
   },
@@ -211,8 +207,8 @@ const TableHeader = () => (
       <View style={[styles.tableCell, { width: '12%', height: 18, borderBottomWidth: 1 }]}>
         <Text style={{ fontWeight: 'bold' }}>Tổng cộng</Text>
       </View>
-      <View style={[styles.tableCell, styles.tableCellYear, { height: 18 }]}>
-        <Text style={[styles.tableCellYearText, { fontWeight: 'bold' }]}>Năm</Text>
+      <View style={[styles.tableCell, { width: '3%', height: 18, borderRightWidth: 0 }]}>
+        <Text style={{ fontWeight: 'bold', fontSize: 7 }}>Năm</Text>
       </View>
     </View>
 
@@ -239,7 +235,6 @@ const TableHeader = () => (
       <View style={[styles.tableCell, styles.tableCellTotal]}><Text style={{ fontWeight: 'bold' }}>B</Text></View>
       <View style={[styles.tableCell, styles.tableCellTotal]}><Text style={{ fontWeight: 'bold' }}>C</Text></View>
       <View style={[styles.tableCell, styles.tableCellTotal]}><Text style={{ fontWeight: 'bold' }}>OX</Text></View>
-      <View style={[styles.tableCell, styles.tableCellYear, { borderTopWidth: 0 }]}></View>
     </View>
   </View>
 )

@@ -1,63 +1,194 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useMemo, memo, useRef, useCallback } from 'react'
+import { useQueryClient, useMutation } from '@tanstack/react-query'
 import { useSessionStorage } from '@/shared/useSessionStorage'
 import { type Certificate } from './api'
 import { Button } from '@/components/ui/button'
-import { Download, Plus } from 'lucide-react'
 import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
-import { useCertificates, useExportCertificatesExcel } from './hooks'
+import ListFilter from '@/shared/components/ListFilter'
+import { useCertificates } from './hooks'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import { useLanguage } from '@/shared/i18n/useLanguage'
 import AddCertificateDialog from './AddCertificateDialog'
 import EditCertificateDialog from './EditCertificateDialog'
 import DeleteCertificateDialog from './DeleteCertificateDialog'
+import { Download, Plus, Edit2, Trash2, Loader2 } from 'lucide-react'
+import { exportToExcel } from '@/shared/utils/excelExport'
+import { useExcelConfigStore } from '@/shared/utils/excelConfigStore'
 
 const ITEMS_PER_PAGE = 50
 
-export default function CertificatePage() {
+const CertificatePage = memo(function CertificatePage() {
   const { toast } = useToast()
-  const { language, t } = useLanguage()
+  const queryClient = useQueryClient()
+  const { t } = useLanguage()
   const { data: certificates = [], isLoading, refetch } = useCertificates()
-  const certificateList = Array.isArray(certificates) ? certificates : certificates?.data || []
-  const exportMutation = useExportCertificatesExcel()
+  const certificateList: Certificate[] = Array.isArray(certificates) ? certificates : (certificates as any)?.data || []
   const { data: permissions } = useCurrentUserPermissions('DM-CC')
-  const [searchText, setSearchText] = useSessionStorage('certificate_searchText', '')
-  const [filteredData, setFilteredData] = useState<Certificate[]>([])
   const [showAddModal, setShowAddModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [selectedItem, setSelectedItem] = useState<Certificate | null>(null)
+  const [displayedData, setDisplayedData] = useState<Certificate[]>([])
+  const [isExporting, setIsExporting] = useState(false)
+  const gridRef = useRef<any>(null)
+  const [searchInputValue, setSearchInputValue] = useState('')
+  const [activeSearchQuery, setActiveSearchQuery] = useState('')
 
   const canExport = permissions?.can_Export ?? false
   const canAdd = permissions?.can_Add ?? false
   const canEdit = permissions?.can_Edit ?? false
   const canDelete = permissions?.can_Delete ?? false
 
-  useEffect(() => {
-    const filtered = certificateList.filter(item => {
-      const search = searchText.toLowerCase()
-      return (
-        (item.certificates_ID || '').toLowerCase().includes(search) ||
-        (item.certificates_Name || '').toLowerCase().includes(search)
-      )
-    })
-    setFilteredData(filtered)
-  }, [searchText, certificateList])
+  const [columns] = useState<ColDef<Certificate>[]>(() => [
+    {
+      headerName: 'Thao tác',
+      width: 90,
+      pinned: 'left',
+      cellClass: 'ag-center-aligned',
+      headerClass: 'ag-center-aligned',
+      cellRenderer: (params: any) => (
+        <div className="flex gap-1 justify-center items-center">
+          <button
+            onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }}
+            className="p-1 rounded hover:bg-yellow-100"
+            title="Sửa"
+          >
+            <Edit2 className="w-4 h-4 text-yellow-600" />
+          </button>
+          <button
+            onClick={() => handleDelete(params.data)}
+            className="p-1 rounded hover:bg-red-100"
+            title="Xóa"
+          >
+            <Trash2 className="w-4 h-4 text-red-600" />
+          </button>
+        </div>
+      ),
+    },
+    { field: 'certificates_ID', headerName: 'Mã chứng chỉ', width: 150, pinned: 'left', filter: ListFilter },
+    { field: 'certificates_Name', headerName: 'Tên chứng chỉ', width: 250, pinned: 'left', filter: ListFilter },
+    { field: 'remark', headerName: 'Ghi chú', width: 300, filter: ListFilter, valueFormatter: (params: any) => params.value || '-' },
+  ])
+
+  // Client-side filtering - chỉ filter khi nhấn Enter
+  const filteredData = useMemo(() => {
+    if (!activeSearchQuery.trim()) return certificateList
+    const search = activeSearchQuery.toLowerCase().trim()
+    return certificateList.filter(item =>
+      (item.certificates_ID || '').toLowerCase().includes(search) ||
+      (item.certificates_Name || '').toLowerCase().includes(search) ||
+      (item.remark || '').toLowerCase().includes(search)
+    )
+  }, [certificateList, activeSearchQuery])
+
+  // Xử lý tìm kiếm khi nhấn Enter
+  const handleSearch = useCallback(() => {
+    setActiveSearchQuery(searchInputValue)
+  }, [searchInputValue])
 
   const handleRefreshData = async () => {
-    const result = await refetch()
-    if (result.data?.message) {
-      const msg = language === 'vi' ? result.data.messageVi : result.data.message
-      toast({
-        title: t.certificates.success,
-        description: msg,
-        variant: 'success',
-      })
-    }
+    await refetch()
   }
 
-  const handleExportExcel = async () => {
+  // Optimistic update: thêm mới vào cache mà không cần gọi lại API
+  const handleAddSuccess = useCallback((newItem: Certificate) => {
+    if (newItem) {
+      queryClient.setQueryData(['certificates'], (oldData: Certificate[] | undefined) => {
+        if (!oldData) return [newItem]
+        return [...oldData, newItem]
+      })
+
+      if (gridRef.current) {
+        gridRef.current.applyTransaction({ add: [newItem] })
+      }
+
+      setDisplayedData(prev => [...prev, newItem])
+    }
+  }, [queryClient])
+
+  // Optimistic update: cập nhật vào cache mà không cần gọi lại API
+  const handleEditSuccess = useCallback((updatedItem: Certificate) => {
+    if (updatedItem) {
+      queryClient.setQueryData(['certificates'], (oldData: Certificate[] | undefined) => {
+        if (!oldData) return [updatedItem]
+        return oldData.map(item => item.certificates_ID === updatedItem.certificates_ID ? updatedItem : item)
+      })
+
+      if (gridRef.current) {
+        gridRef.current.applyTransaction({ update: [updatedItem] })
+      }
+
+      setDisplayedData(prev => prev.map(item => item.certificates_ID === updatedItem.certificates_ID ? updatedItem : item))
+    }
+  }, [queryClient])
+
+  // Optimistic update: xóa khỏi cache mà không cần gọi lại API
+  const handleDeleteSuccess = useCallback((deletedId: string) => {
+    queryClient.setQueryData(['certificates'], (oldData: Certificate[] | undefined) => {
+      if (!oldData) return []
+      return oldData.filter(item => item.certificates_ID !== deletedId)
+    })
+
+    if (gridRef.current) {
+      const nodeToRemove = gridRef.current.getRowNode(deletedId)
+      if (nodeToRemove) {
+        gridRef.current.applyTransaction({ remove: [nodeToRemove.data] })
+      }
+    }
+
+    setDisplayedData(prev => prev.filter(item => item.certificates_ID !== deletedId))
+  }, [queryClient])
+
+  // Local Excel export
+  const exportMutation = useMutation({
+    mutationFn: async () => {
+      setIsExporting(true)
+      try {
+        const dataToExport = displayedData.length > 0 ? displayedData : filteredData
+        const dataWithSTT = dataToExport.map((item, index) => ({
+          ...item,
+          STT: index + 1,
+        }))
+        const columnsData = [
+          { field: 'STT', headerName: 'STT', width: 60 },
+          { field: 'certificates_ID', headerName: 'Mã chứng chỉ', width: 150 },
+          { field: 'certificates_Name', headerName: 'Tên chứng chỉ', width: 250 },
+          { field: 'remark', headerName: 'Ghi chú', width: 300 },
+        ]
+        const savedConfig = useExcelConfigStore.getState().config || undefined
+        const buffer = await exportToExcel(dataWithSTT, columnsData, 'Danh Mục Chứng Chỉ', savedConfig)
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+        const url = window.URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `ChungChi_${new Date().toISOString().split('T')[0]}.xlsx`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
+      } finally {
+        setIsExporting(false)
+      }
+    },
+    onSuccess: () => {
+      toast({
+        title: t.certificates.success,
+        description: t.certificates.exportSuccess,
+        variant: 'success',
+      })
+    },
+    onError: () => {
+      toast({
+        title: t.certificates.error,
+        description: t.certificates.exportFailed,
+        variant: 'destructive',
+      })
+    },
+  })
+
+  const handleExportExcel = () => {
     if (filteredData.length === 0) {
       toast({
         title: t.certificates.error,
@@ -66,29 +197,7 @@ export default function CertificatePage() {
       })
       return
     }
-
-    try {
-      const exportData = filteredData.map(cert => ({
-        certificates_ID: cert.certificates_ID,
-        certificates_Name: cert.certificates_Name,
-        remark: cert.remark,
-      }))
-      await exportMutation.mutateAsync(exportData)
-      toast({
-        title: t.certificates.success,
-        description: t.certificates.exportSuccess,
-        variant: 'success',
-      })
-    } catch (err: any) {
-      const errorMsg = language === 'vi' ? (err?.response?.data?.messageVi || err?.response?.data?.message) : (err?.response?.data?.message || err?.response?.data?.messageVi) || t.certificates.exportFailed
-      if (errorMsg) {
-        toast({
-          title: t.certificates.error,
-          description: errorMsg,
-          variant: 'destructive',
-        })
-      }
-    }
+    exportMutation.mutate()
   }
 
   const handleDelete = (item: Certificate) => {
@@ -96,47 +205,19 @@ export default function CertificatePage() {
     setShowDeleteModal(true)
   }
 
-  const ColumnHeaderComponent = () => (
-    <div className="flex items-center justify-center w-full h-full px-1">
-      <span className="text-xs font-bold">{t.certificates.actions}</span>
-    </div>
-  )
-
-  const columns: ColDef<Certificate>[] = useMemo(() => [
-    {
-      headerComponent: ColumnHeaderComponent,
-      width: 100,
-      pinned: 'left',
-      cellClass: 'ag-center-aligned',
-      headerClass: 'ag-center-aligned',
-      cellRenderer: (params: any) => (
-        <div className="flex gap-1 justify-center items-center">
-          <button onClick={() => { setSelectedItem(params.data); setShowEditModal(true); }} disabled={!canEdit} className="p-1 rounded hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed" title={t.certificates.edit}>
-            <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-          </button>
-          <button onClick={() => handleDelete(params.data)} disabled={!canDelete} className="p-1 rounded hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed" title={t.certificates.delete}>
-            <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-          </button>
-        </div>
-      ),
-    },
-    { field: 'certificates_ID', headerName: t.certificates.certificateCode, width: 150, pinned: 'left', filter: true },
-    { field: 'certificates_Name', headerName: t.certificates.certificateName, width: 250, pinned: 'left', filter: true },
-    { field: 'remark', headerName: t.certificates.remark, width: 300, filter: true, valueFormatter: (params: any) => params.value || '-' },
-  ], [canEdit, canDelete, t, language])
-
   return (
     <>
       <style>{TABLE_HEADER_STYLE}</style>
       <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
         <div className="flex justify-between items-center mb-1 pb-1 gap-2">
-          <div className="flex gap-3 items-center">
+          <div className="flex gap-1.5 items-center">
             <input
               type="text"
-              placeholder={t.certificates.search}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
+              placeholder="Tìm kiếm mã, tên chứng chỉ..."
+              value={searchInputValue}
+              onChange={(e) => setSearchInputValue(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+              className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-400 placeholder-gray-400 w-56"
             />
           </div>
           <div className="flex gap-1.5">
@@ -147,19 +228,29 @@ export default function CertificatePage() {
               disabled={!canAdd}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-{t.certificates.add}
+              {t.certificates.add}
             </Button>
             <Button
               onClick={handleExportExcel}
               size="sm"
               className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
-              disabled={filteredData.length === 0 || exportMutation.isPending || !canExport}
+              disabled={filteredData.length === 0 || isExporting || !canExport}
             >
               <Download className="h-3.5 w-3.5 mr-1" />
-{exportMutation.isPending ? t.certificates.exporting : t.certificates.export}
+              {isExporting ? t.certificates.exporting : t.certificates.export}
             </Button>
           </div>
         </div>
+
+        {/* Loading overlay khi export */}
+        {isExporting && (
+          <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
+              <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+              <span className="text-sm font-medium text-gray-700">{t.certificates.exporting}</span>
+            </div>
+          </div>
+        )}
 
         {isLoading ? (
           <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
@@ -169,30 +260,36 @@ export default function CertificatePage() {
           </div>
         ) : (
           <StandardDataTable
+            key="certificate-table"
             rowData={filteredData}
             columnDefs={columns}
             paginationPageSize={ITEMS_PER_PAGE}
+            onFilterChanged={(data) => setDisplayedData(data)}
+            onGridReady={(params) => gridRef.current = params.api}
+            getRowId={(params: any) => params.data.certificates_ID}
           />
         )}
 
         <AddCertificateDialog
           open={showAddModal}
           onOpenChange={setShowAddModal}
-          onSuccess={handleRefreshData}
+          onSuccess={handleAddSuccess}
         />
         <EditCertificateDialog
           open={showEditModal}
           onOpenChange={setShowEditModal}
-          onSuccess={handleRefreshData}
+          onSuccess={handleEditSuccess}
           data={selectedItem}
         />
         <DeleteCertificateDialog
           open={showDeleteModal}
           onOpenChange={setShowDeleteModal}
-          onSuccess={handleRefreshData}
+          onSuccess={handleDeleteSuccess}
           data={selectedItem}
         />
       </div>
     </>
   )
-}
+})
+
+export default CertificatePage

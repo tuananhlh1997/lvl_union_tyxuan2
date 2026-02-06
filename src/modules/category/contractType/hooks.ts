@@ -1,68 +1,37 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getContractTypesApi, createContractTypeApi, updateContractTypeApi, deleteContractTypeApi, exportContractTypesExcelApi, type ContractType } from './api'
+import { useQuery, useMutation } from '@tanstack/react-query'
+import { getContractTypesApi, createContractTypeApi, updateContractTypeApi, deleteContractTypeApi, type ContractType } from './api'
 
 export const useContractTypes = () => {
   return useQuery({
     queryKey: ['contractTypes'],
     queryFn: async () => {
-      const response = await getContractTypesApi()
-      return response.data.data
+      const res = await getContractTypesApi()
+      return res.data?.data || []
     },
   })
 }
 
+// Không invalidateQueries - parent component sẽ xử lý optimistic update
 export const useCreateContractType = () => {
-  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (data: Omit<ContractType, 'modified_Date'>) => {
-      const response = await createContractTypeApi(data)
-      return response.data
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['contractTypes'] })
-    },
+    mutationFn: (data: Omit<ContractType, 'modified_Date'>) => createContractTypeApi(data),
   })
 }
 
+// Không invalidateQueries - parent component sẽ xử lý optimistic update
 export const useUpdateContractType = () => {
-  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (data: Omit<ContractType, 'modified_Date'>) => {
-      const response = await updateContractTypeApi(data.contract_Serial_Key, data)
-      return response.data
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['contractTypes'] })
-    },
+    mutationFn: ({ contractTypeId, data }: { contractTypeId: string; data: Omit<ContractType, 'modified_Date'> }) =>
+      updateContractTypeApi(contractTypeId, data),
   })
 }
 
+// Không invalidateQueries - parent component sẽ xử lý optimistic update
 export const useDeleteContractType = () => {
-  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: deleteContractTypeApi,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['contractTypes'] })
-    },
+    mutationFn: (contractTypeId: string) => deleteContractTypeApi(contractTypeId),
     onError: (error) => {
       throw error
-    },
-  })
-}
-
-export const useExportContractTypesExcel = () => {
-  return useMutation({
-    mutationFn: async (data: any[]) => {
-      const response = await exportContractTypesExcelApi(data)
-      const blob = response.data
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `LoaiHopDong_${new Date().getTime()}.xlsx`
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
     },
   })
 }

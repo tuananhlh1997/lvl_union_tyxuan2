@@ -1,52 +1,34 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getPositionsApi, deletePositionApi, exportPositionsExcelApi, createPositionApi, updatePositionApi } from './api'
+import { useQuery, useMutation } from '@tanstack/react-query'
+import { getPositionsApi, createPositionApi, updatePositionApi, deletePositionApi, type Position } from './api'
 
 export const usePositions = () => {
   return useQuery({
     queryKey: ['positions'],
     queryFn: async () => {
-      const response = await getPositionsApi()
-      return response.data.data
+      const res = await getPositionsApi()
+      return res.data?.data || []
     },
   })
 }
 
 export const useCreatePosition = () => {
-  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: createPositionApi,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['positions'] })
-    },
+    mutationFn: (data: Omit<Position, 'modified_Date'>) => createPositionApi(data),
   })
 }
 
 export const useUpdatePosition = () => {
-  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ positionId, data }: { positionId: string; data: any }) =>
+    mutationFn: ({ positionId, data }: { positionId: string; data: Omit<Position, 'modified_Date'> }) =>
       updatePositionApi(positionId, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['positions'] })
-    },
   })
 }
 
 export const useDeletePosition = () => {
-  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: deletePositionApi,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['positions'] })
-    },
+    mutationFn: (positionId: string) => deletePositionApi(positionId),
     onError: (error) => {
       throw error
     },
-  })
-}
-
-export const useExportPositionsExcel = () => {
-  return useMutation({
-    mutationFn: exportPositionsExcelApi,
   })
 }

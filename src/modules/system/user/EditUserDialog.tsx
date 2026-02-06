@@ -77,7 +77,7 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
         data: formData,
       })
       toast({
-        title: getTranslation('user.error'),
+        title: getTranslation('user.success'),
         description: res.data?.messageVi || getTranslation('user.edit'),
         variant: 'success',
       })
@@ -135,7 +135,6 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
               value={formData.roles}
               onValueChange={(value) => setFormData({ ...formData, roles: value })}
               placeholder={getTranslation('user.roles')}
-              isDark={isDark}
               compact={true}
             />
           </div>

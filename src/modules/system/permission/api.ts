@@ -28,7 +28,7 @@ export const setSingleRolePermissionApi = (payload: {
   axiosInstance.post('/MenuRolePermission/set', payload)
 
 export const setRolePermissionsApi = (roleId: string, permissions: Array<{ menu_ID: string; can_View: boolean; can_Add: boolean; can_Edit: boolean; can_Delete: boolean; can_Report: boolean; can_Export: boolean }>) =>
-  Promise.all(permissions.map(p => 
+  Promise.all(permissions.map(p =>
     axiosInstance.put(`/MenuRolePermission/${p.menu_ID}/roles/${roleId}`, {
       can_View: p.can_View,
       can_Add: p.can_Add,
@@ -43,6 +43,9 @@ export interface Menu {
   menu_ID: string
   menu_Name: string
   parent_ID?: string | null
+  sort_Order?: number
+  path?: string | null
+  software?: string
 }
 
 export const getMenusApi = () =>

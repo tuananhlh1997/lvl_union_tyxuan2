@@ -186,7 +186,7 @@ const mergedHeaderStyles = StyleSheet.create({
     fontSize: 7,
     textAlign: 'center',
     justifyContent: 'center',
-    minHeight: 30,
+    height: 40,
     fontWeight: 'bold',
   },
 })
@@ -235,47 +235,47 @@ const TableHeader = () => (
       
       {/* Header "Bình bầu" - có sub-columns bên dưới */}
       <View style={{ width: '15%', flexDirection: 'column', borderRightWidth: 0.5, borderRightColor: '#000' }}>
-        <View style={{ padding: 2, fontSize: 7, textAlign: 'center', justifyContent: 'center', borderBottomWidth: 0.5, borderBottomColor: '#000', minHeight: 20, fontWeight: 'bold' }}>
+        <View style={{ padding: 2, fontSize: 7, textAlign: 'center', justifyContent: 'center', borderBottomWidth: 0.5, borderBottomColor: '#000', height: 20, fontWeight: 'bold' }}>
           <Text>Bình bầu</Text>
           <Text style={styles.chineseText}>考核</Text>
         </View>
-        <View style={{ flexDirection: 'row', minHeight: 20 }}>
-          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, minHeight: 20, fontWeight: 'bold' }]}><Text>A</Text></View>
-          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, minHeight: 20, fontWeight: 'bold' }]}><Text>B</Text></View>
-          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, minHeight: 20, fontWeight: 'bold' }]}><Text>C</Text></View>
-          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, minHeight: 20, fontWeight: 'bold' }]}><Text>D</Text></View>
-          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, minHeight: 20, fontWeight: 'bold' }]}><Text>OX</Text></View>
-          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, minHeight: 20, fontWeight: 'bold' }]}><Text>HS</Text></View>
-          <View style={[styles.tableCell, { width: '14.284%', borderRightWidth: 0, borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text>OM</Text></View>
+        <View style={{ flexDirection: 'row', height: 20 }}>
+          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>A</Text></View>
+          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>B</Text></View>
+          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>C</Text></View>
+          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>D</Text></View>
+          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>OX</Text></View>
+          <View style={[styles.tableCell, { width: '14.286%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>HS</Text></View>
+          <View style={[styles.tableCell, { width: '14.284%', borderRightWidth: 0, borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>OM</Text></View>
         </View>
       </View>
       
       {/* Header "Loại và số ngày nghỉ" - có sub-columns bên dưới */}
       <View style={{ width: '35%', flexDirection: 'column' }}>
-        <View style={{ padding: 2, fontSize: 7, textAlign: 'center', justifyContent: 'center', borderBottomWidth: 0.5, borderBottomColor: '#000', borderRightWidth: 0.5, borderRightColor: '#000', minHeight: 15, fontWeight: 'bold' }}>
+        <View style={{ padding: 2, fontSize: 7, textAlign: 'center', justifyContent: 'center', borderBottomWidth: 0.5, borderBottomColor: '#000', borderRightWidth: 0.5, borderRightColor: '#000', height: 20, fontWeight: 'bold' }}>
           <Text>Loại và số ngày nghỉ</Text>
           <Text style={styles.chineseText}>休假天數及分類</Text>
         </View>
-        <View style={{ flexDirection: 'row', minHeight: 15 }}>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text style={styles.redText}>RO</Text></View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text>CO</Text></View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text style={styles.redText}>O</Text></View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text style={styles.redText}>PT</Text></View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text style={styles.redText}>TH</Text></View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}>
+        <View style={{ flexDirection: 'row', height: 20 }}>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text style={styles.redText}>RO</Text></View>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>CO</Text></View>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text style={styles.redText}>O</Text></View>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text style={styles.redText}>PT</Text></View>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text style={styles.redText}>TH</Text></View>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}>
             <Text style={styles.redText}>PL</Text>
             <Text style={styles.redText}>NO2</Text>
           </View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text>No1</Text></View>
-          <View style={[styles.tableCell, { width: '8%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text>KTha</Text></View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text>QS</Text></View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text>TS</Text></View>
-          <View style={[styles.tableCell, { width: '10.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>No1</Text></View>
+          <View style={[styles.tableCell, { width: '8%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>KTha</Text></View>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>QS</Text></View>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>TS</Text></View>
+          <View style={[styles.tableCell, { width: '10.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}>
             <Text>TNLD</Text>
           </View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text>Dq</Text></View>
-          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, minHeight: 15, fontWeight: 'bold' }]}><Text>Ds</Text></View>
-          <View style={[styles.tableCell, { width: '10.5%', borderBottomWidth: 0, borderRightWidth: 0.5, minHeight: 15, fontWeight: 'bold' }]}><Text>ST</Text></View>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>Dq</Text></View>
+          <View style={[styles.tableCell, { width: '6.5%', borderBottomWidth: 0, height: 20, fontWeight: 'bold' }]}><Text>Ds</Text></View>
+          <View style={[styles.tableCell, { width: '10.5%', borderBottomWidth: 0, borderRightWidth: 0.5, height: 20, fontWeight: 'bold' }]}><Text>ST</Text></View>
         </View>
       </View>
       
