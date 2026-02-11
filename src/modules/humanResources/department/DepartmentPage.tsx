@@ -402,8 +402,8 @@ function DepartmentPage() {
 
       {/* Loading Overlay */}
       {(isLoading || isExporting) && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
+        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
             <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
             <span className="text-sm font-medium text-gray-700">
               {isExporting ? t.messages.exporting : t.messages.loading}
@@ -412,7 +412,7 @@ function DepartmentPage() {
         </div>
       )}
 
-      <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
+      <div className="flex flex-col h-full bg-white relative p-2">
         <div className="relative mb-2 px-0.5">
           <div className="flex gap-4 border-b-2 border-gray-200">
             <button
@@ -453,7 +453,7 @@ function DepartmentPage() {
         {activeTab === 'department' ? (
           <>
             <div className="flex justify-between items-center mb-1 pb-1 gap-2">
-              <div className="flex gap-3 items-center relative">
+              <div className="flex gap-1.5 items-center relative">
                 <ColumnSelector
                   columns={columns}
                   visibleColumns={columnVisibility.visibleColumns}
@@ -465,7 +465,7 @@ function DepartmentPage() {
                   disabled={filteredData.length === 0}
                 />
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-gray-400" />
+                  <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
                   <input
                     type="text"
                     placeholder={t.search}
@@ -476,7 +476,7 @@ function DepartmentPage() {
                         setAppliedSearch(searchText)
                       }
                     }}
-                    className="pl-8 pr-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
+                    className="pl-8 pr-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64 h-8"
                   />
                 </div>
               </div>

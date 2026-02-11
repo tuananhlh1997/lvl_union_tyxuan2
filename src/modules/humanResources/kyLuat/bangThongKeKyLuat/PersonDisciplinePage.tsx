@@ -398,7 +398,7 @@ export default function PersonDisciplinePage() {
     <>
       <style>{TABLE_HEADER_STYLE}</style>
 
-      <div className="flex flex-col h-full bg-white relative" style={{ paddingTop: "0rem", paddingBottom: "0rem" }}>
+      <div className="flex flex-col h-full bg-white relative p-2">
         {/* Loading Overlay - floating spinner without dark background */}
         {(searchMutation.isPending || isExporting) && (
           <div className="absolute inset-0 flex items-center justify-center z-40 pointer-events-none">
@@ -448,7 +448,7 @@ export default function PersonDisciplinePage() {
         {activeTab === "search" ? (
           <>
             <div className="flex justify-between items-center mb-1 pb-1 gap-2">
-              <div className="flex gap-3 items-center relative">
+              <div className="flex gap-1.5 items-center relative">
                 <ColumnSelector
                   columns={columns}
                   visibleColumns={columnVisibility.visibleColumns}
@@ -465,9 +465,9 @@ export default function PersonDisciplinePage() {
                   value={searchInputValue}
                   onChange={(e) => setSearchInputValue(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleClientSearch()}
-                  className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-400 placeholder-gray-400 w-64"
+                  className="px-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-blue-400 placeholder-gray-400 w-64 h-8"
                 />
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded border border-gray-300 bg-gray-50 h-[34px]">
+                <div className="flex items-center gap-2 px-3 py-0 rounded border border-gray-300 bg-gray-50 h-8">
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="radio"
@@ -496,6 +496,7 @@ export default function PersonDisciplinePage() {
                         <DatePicker
                           value={fromDate}
                           onValueChange={setFromDate}
+                          className="h-8 text-xs"
                         />
                       </div>
                     </div>
@@ -505,6 +506,7 @@ export default function PersonDisciplinePage() {
                         <DatePicker
                           value={toDate}
                           onValueChange={setToDate}
+                          className="h-8 text-xs"
                         />
                       </div>
                     </div>

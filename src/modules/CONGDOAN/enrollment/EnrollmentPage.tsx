@@ -322,18 +322,19 @@ const EnrollmentPage = memo(function EnrollmentPage() {
             </style>
 
             {/* Loading Overlay - chỉ cho Export */}
-            {isExporting && (
-                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
-                        <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-                        <span className="text-sm font-medium text-gray-700">
-                            {t.enrollment.buttons.exporting}
-                        </span>
-                    </div>
-                </div>
-            )}
 
-            <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
+
+            <div className="flex flex-col h-full bg-white relative p-2">
+                {(isExporting || (shouldFetch && isLoading)) && (
+                    <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+                        <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
+                            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+                            <span className="text-sm font-medium text-gray-700">
+                                {isExporting ? t.enrollment.buttons.exporting : t.enrollment.buttons.loading}
+                            </span>
+                        </div>
+                    </div>
+                )}
                 {/* Tabs giống unionCare */}
                 <div className="relative mb-2 px-0.5">
                     <div className="flex gap-4 border-b-2 border-gray-200">
@@ -381,19 +382,22 @@ const EnrollmentPage = memo(function EnrollmentPage() {
                             buttonRef={columnVisibility.buttonRef}
                             onToggleSidebar={columnVisibility.setShowColumnSidebar}
                         />
-                        <input
-                            type="text"
-                            placeholder={t.enrollment.placeholders.search}
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                    e.preventDefault()
-                                    handleFilterInTable()
-                                }
-                            }}
-                            className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
-                        />
+                        <div className="relative">
+                            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+                            <input
+                                type="text"
+                                placeholder={t.enrollment.placeholders.search}
+                                value={searchInput}
+                                onChange={(e) => setSearchInput(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault()
+                                        handleFilterInTable()
+                                    }
+                                }}
+                                className="pl-8 pr-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64 h-8"
+                            />
+                        </div>
                         <Button
                             onClick={handleSearch}
                             size="sm"
@@ -456,66 +460,60 @@ const EnrollmentPage = memo(function EnrollmentPage() {
                     </div>
                 </div>
 
-                {shouldFetch && isLoading ? (
-                    <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-                        <div className="flex items-center justify-center h-full text-gray-500">
-                            <p>{t.enrollment.buttons.loading}</p>
+
+                <>
+                    <StandardDataTable
+                        key={`enrollment-table-${activeTab}`}
+                        rowData={filteredData}
+                        columnDefs={columns}
+                        paginationPageSize={ITEMS_PER_PAGE}
+                        emptyMessage={t.enrollment.buttons.pleaseClickSearch}
+                        onFilterChanged={(data) => setDisplayedData(data)}
+                        onGridReady={(params) => {
+                            gridApiRef.current = params.api
+                        }}
+                        onSelectionChanged={handleSelectionChanged}
+                        rowSelection={{
+                            mode: 'multiRow',
+                            checkboxes: true,
+                            headerCheckbox: true,
+                            enableClickSelection: false,
+                            isRowSelectable: (node: any) => {
+                                const data = node.data;
+                                // Prevent selection if member has resigned
+                                return !(data.daThoiViec === true || data.daThoiViec === 1);
+                            }
+                        }}
+                        selectionColumnDef={selectionColumnDef}
+                    />
+                    <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
+                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
+                            <span className="text-xs font-bold text-gray-700">{t.enrollment.stats.totalMale}</span>
+                            <span className="text-sm font-bold text-blue-600">
+                                {displayedData.length > 0
+                                    ? displayedData.filter(item => item.nam).length.toLocaleString('vi-VN')
+                                    : filteredData.filter(item => item.nam).length.toLocaleString('vi-VN')}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-pink-500">
+                            <span className="text-xs font-bold text-gray-700">{t.enrollment.stats.totalFemale}</span>
+                            <span className="text-sm font-bold text-pink-600">
+                                {displayedData.length > 0
+                                    ? displayedData.filter(item => item.nu).length.toLocaleString('vi-VN')
+                                    : filteredData.filter(item => item.nu).length.toLocaleString('vi-VN')}
+                            </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-green-500">
+                            <span className="text-xs font-bold text-gray-700">{t.enrollment.stats.total}</span>
+                            <span className="text-sm font-bold text-green-600">
+                                {displayedData.length > 0
+                                    ? displayedData.length.toLocaleString('vi-VN')
+                                    : filteredData.length.toLocaleString('vi-VN')}
+                            </span>
                         </div>
                     </div>
-                ) : (
-                    <>
-                        <StandardDataTable
-                            key={`enrollment-table-${activeTab}`}
-                            rowData={filteredData}
-                            columnDefs={columns}
-                            paginationPageSize={ITEMS_PER_PAGE}
-                            emptyMessage={t.enrollment.buttons.pleaseClickSearch}
-                            onFilterChanged={(data) => setDisplayedData(data)}
-                            onGridReady={(params) => {
-                                gridApiRef.current = params.api
-                            }}
-                            onSelectionChanged={handleSelectionChanged}
-                            rowSelection={{
-                                mode: 'multiRow',
-                                checkboxes: true,
-                                headerCheckbox: true,
-                                enableClickSelection: false,
-                                isRowSelectable: (node: any) => {
-                                    const data = node.data;
-                                    // Prevent selection if member has resigned
-                                    return !(data.daThoiViec === true || data.daThoiViec === 1);
-                                }
-                            }}
-                            selectionColumnDef={selectionColumnDef}
-                        />
-                        <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
-                            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
-                                <span className="text-xs font-bold text-gray-700">{t.enrollment.stats.totalMale}</span>
-                                <span className="text-sm font-bold text-blue-600">
-                                    {displayedData.length > 0
-                                        ? displayedData.filter(item => item.nam).length.toLocaleString('vi-VN')
-                                        : filteredData.filter(item => item.nam).length.toLocaleString('vi-VN')}
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-pink-500">
-                                <span className="text-xs font-bold text-gray-700">{t.enrollment.stats.totalFemale}</span>
-                                <span className="text-sm font-bold text-pink-600">
-                                    {displayedData.length > 0
-                                        ? displayedData.filter(item => item.nu).length.toLocaleString('vi-VN')
-                                        : filteredData.filter(item => item.nu).length.toLocaleString('vi-VN')}
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-green-500">
-                                <span className="text-xs font-bold text-gray-700">{t.enrollment.stats.total}</span>
-                                <span className="text-sm font-bold text-green-600">
-                                    {displayedData.length > 0
-                                        ? displayedData.length.toLocaleString('vi-VN')
-                                        : filteredData.length.toLocaleString('vi-VN')}
-                                </span>
-                            </div>
-                        </div>
-                    </>
-                )}
+                </>
+
             </div>
 
             {/* Dialog kết nạp đoàn viên */}

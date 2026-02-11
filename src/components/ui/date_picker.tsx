@@ -142,7 +142,7 @@ export function DatePicker({ value, onValueChange, placeholder = "dd-mm-yyyy", c
             onChange={handleInputChange}
             onBlur={handleInputBlur}
             placeholder={placeholder}
-            className={`w-full px-2 py-1 pr-14 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 ${isCDMode ? 'focus:ring-red-500' : 'focus:ring-blue-500'}`}
+            className={`w-full h-full px-2 py-1 pr-14 border rounded text-xs focus:outline-none focus:ring-1 border-gray-300 ${isCDMode ? 'focus:ring-red-500' : 'focus:ring-blue-500'}`}
           />
           {value && (
             <button

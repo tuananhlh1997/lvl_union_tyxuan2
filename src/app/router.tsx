@@ -8,6 +8,7 @@ import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider } from './providers/AuthProvider'
 import { useAuthStore } from '@/modules/auth/authStore'
 import { NetworkChecker } from './components/NetworkChecker'
+import { GlobalError } from './components/GlobalError'
 
 function RootLayout() {
   return (
@@ -29,7 +30,6 @@ function RootRedirect() {
   return <Navigate to={systemType === 'CD' ? '/CD' : '/home'} replace />
 }
 
-// Wrapper component để tránh lặp code AuthProvider + ProtectedRoute
 function ProtectedHomePage() {
   return (
     <AuthProvider>
@@ -45,6 +45,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <RootLayout />,
+    errorElement: <GlobalError />,
     children: [
       {
         index: true,

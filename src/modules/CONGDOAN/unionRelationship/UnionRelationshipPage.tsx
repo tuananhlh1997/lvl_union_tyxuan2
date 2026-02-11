@@ -8,7 +8,7 @@ export default function UnionRelationshipPage() {
   const [activeTab, setActiveTab] = useState<'manage' | 'summary'>('manage')
 
   return (
-    <div className="flex flex-col h-full bg-white">
+    <div className="flex flex-col h-full bg-white relative p-2">
       <div className="relative mb-2 px-0.5">
         <div className="flex gap-4 border-b-2 border-gray-200">
           <button

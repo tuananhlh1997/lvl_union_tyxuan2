@@ -23,7 +23,7 @@ export default function DetailedStatisticsTab() {
   const [statisticsData, setStatisticsData] = useSessionStorage('statistics_detailed', '[]', false);
   const [typeStatisticsData, setTypeStatisticsData] = useSessionStorage('statistics_type', '[]', false);
   const [factoryStatisticsData, setFactoryStatisticsData] = useSessionStorage('statistics_factory', '[]', false);
-  
+
   const statistics = useMemo(() => typeof statisticsData === 'string' ? JSON.parse(statisticsData) : statisticsData, [statisticsData]);
   const typeStatistics = useMemo(() => typeof typeStatisticsData === 'string' ? JSON.parse(typeStatisticsData) : typeStatisticsData, [typeStatisticsData]);
   const factoryStatistics = useMemo(() => typeof factoryStatisticsData === 'string' ? JSON.parse(factoryStatisticsData) : factoryStatisticsData, [factoryStatisticsData]);
@@ -139,9 +139,9 @@ export default function DetailedStatisticsTab() {
   };
 
   const detailedColumns: ColDef<DetailedStatisticsItem>[] = [
-    { 
-      field: "hinhthuc", 
-      headerName: "Hình thức", 
+    {
+      field: "hinhthuc",
+      headerName: "Hình thức",
       width: 280,
       cellClass: "ag-center-aligned",
       headerClass: "ag-center-aligned",
@@ -198,7 +198,7 @@ export default function DetailedStatisticsTab() {
               max="12"
               value={month}
               onChange={(e) => setMonth(e.target.value)}
-              className="px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 w-20 border-gray-300 focus:ring-gray-400"
+              className="px-2 py-1 border rounded text-xs focus:outline-none focus:ring-1 w-20 border-gray-300 focus:ring-gray-400 h-8"
             />
           </div>
           <div className="flex items-center gap-1.5">
@@ -209,7 +209,7 @@ export default function DetailedStatisticsTab() {
               max="2099"
               value={year}
               onChange={(e) => setYear(e.target.value)}
-              className="px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 w-24 border-gray-300 focus:ring-gray-400"
+              className="px-2 py-1 border rounded text-xs focus:outline-none focus:ring-1 w-24 border-gray-300 focus:ring-gray-400 h-8"
             />
           </div>
           <div className="flex gap-1">

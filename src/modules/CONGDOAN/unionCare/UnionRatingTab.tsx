@@ -199,98 +199,89 @@ export default function UnionRatingTab() {
   }
 
   return (
-    <>
-      <style>
-        {TABLE_HEADER_STYLE}
-        {`
-          .ag-header-cell-text {
-            white-space: pre-line !important;
-            line-height: 1.2 !important;
-          }
-        `}
-      </style>
-      {isExporting && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
+    <div className="flex flex-col h-full relative pt-1">
+      {(isExporting || isLoading) && (
+        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
             <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-            <span className="text-sm font-medium text-gray-700">{t.union.common.exporting}</span>
+            <span className="text-sm font-medium text-gray-700">{isExporting ? t.union.common.exporting : t.union.common.loading}</span>
           </div>
         </div>
       )}
-      <div className="flex flex-col h-full">
-        <div className="flex justify-between items-center mb-1 pb-1 gap-2">
-          <div className="flex gap-1.5 items-center">
-            <label className="text-xs font-medium text-gray-700">{t.union.common.year}</label>
-            <div className="w-24">
-              <Combobox
-                options={yearOptions}
-                value={year}
-                onValueChange={setYear}
-                placeholder={t.union.common.selectYear}
-                compact
-                width="w-full"
-              />
-            </div>
-            <Button
-              onClick={handleSearch}
-              size="sm"
-              className="!px-2 !py-1 !h-8 !text-xs !bg-red-600 hover:!bg-red-700 !text-white"
-              disabled={isLoading}
-            >
-              {isLoading ? t.union.common.loading : t.union.common.search}
-            </Button>
+      <div className="flex justify-between items-center mb-1 pb-1 gap-2">
+        <div className="flex gap-1.5 items-center">
+          <label className="text-xs font-medium text-gray-700">{t.union.common.year}</label>
+          <div className="w-24">
+            <Combobox
+              options={yearOptions}
+              value={year}
+              onValueChange={setYear}
+              placeholder={t.union.common.selectYear}
+              compact
+              width="w-full"
+              className="h-8"
+            />
           </div>
-          <div className="flex gap-1.5">
-            <Button
-              onClick={handleExport}
-              size="sm"
-              className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
-              disabled={ratingList.length === 0 || isExporting}
-            >
-              <Download className="h-3.5 w-3.5 mr-1" />
-              {isExporting ? t.union.common.exporting : t.union.common.exportExcel}
-            </Button>
+          <Button
+            onClick={handleSearch}
+            size="sm"
+            className="!px-2 !py-1 !h-8 !text-xs !bg-red-600 hover:!bg-red-700 !text-white"
+            disabled={isLoading}
+          >
+            {isLoading ? t.union.common.loading : t.union.common.search}
+          </Button>
+        </div>
+        <div className="flex gap-1.5">
+          <Button
+            onClick={handleExport}
+            size="sm"
+            className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
+            disabled={ratingList.length === 0 || isExporting}
+          >
+            <Download className="h-3.5 w-3.5 mr-1" />
+            {isExporting ? t.union.common.exporting : t.union.common.exportExcel}
+          </Button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
+          <div className="flex items-center justify-center h-full text-gray-500">
+            <p>{t.union.common.loading}</p>
           </div>
         </div>
+      ) : !hasSearched ? (
+        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
+          <div className="flex items-center justify-center h-full text-gray-500">
+            <p>{t.union.common.pleaseSearchFirst}</p>
+          </div>
+        </div>
+      ) : ratingList.length > 0 ? (
+        <>
+          <StandardDataTable
+            rowData={ratingList}
+            columnDefs={columns}
+            paginationPageSize={ITEMS_PER_PAGE}
+            onFilterChanged={(data) => setDisplayedData(data)}
+            onGridReady={(params) => {
+              gridApiRef.current = params.api
+            }}
+          />
+          <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
+            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
+              <span className="text-xs font-bold text-gray-700">{t.union.care.situationStats.total}</span>
+              <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : ratingList).length.toLocaleString('vi-VN')}</span>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
+          <div className="flex items-center justify-center h-full text-gray-500">
+            <p>{t.union.common.noData}</p>
+          </div>
+        </div>
+      )}
+    </div>
 
-        {isLoading ? (
-          <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-            <div className="flex items-center justify-center h-full text-gray-500">
-              <p>{t.union.common.loading}</p>
-            </div>
-          </div>
-        ) : !hasSearched ? (
-          <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-            <div className="flex items-center justify-center h-full text-gray-500">
-              <p>{t.union.common.pleaseSearchFirst}</p>
-            </div>
-          </div>
-        ) : ratingList.length > 0 ? (
-          <>
-            <StandardDataTable
-              rowData={ratingList}
-              columnDefs={columns}
-              paginationPageSize={ITEMS_PER_PAGE}
-              onFilterChanged={(data) => setDisplayedData(data)}
-              onGridReady={(params) => {
-                gridApiRef.current = params.api
-              }}
-            />
-            <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
-              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
-                <span className="text-xs font-bold text-gray-700">{t.union.care.situationStats.total}</span>
-                <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : ratingList).length.toLocaleString('vi-VN')}</span>
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-            <div className="flex items-center justify-center h-full text-gray-500">
-              <p>{t.union.common.noData}</p>
-            </div>
-          </div>
-        )}
-      </div>
-    </>
   )
 }

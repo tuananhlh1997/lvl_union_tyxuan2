@@ -15,6 +15,7 @@ import { exportToExcel } from '@/shared/utils/excelExport'
 import { useExcelConfigStore } from '@/shared/utils/excelConfigStore'
 import * as fs from 'file-saver'
 import ListFilter from '@/shared/components/ListFilter'
+import { DatePicker } from '@/components/ui/date_picker'
 
 const ITEMS_PER_PAGE = 50
 const EMPTY_LIST: UnionMember[] = []
@@ -249,7 +250,15 @@ const UnionMemberListPage = memo(function UnionMemberListPage() {
           </div>
         </div>
       )}
-      <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
+      <div className="flex flex-col h-full bg-white relative p-2">
+        {((shouldFetch && isLoading) || (startDate && endDate && isDateLoading)) && (
+          <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+            <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
+              <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+              <span className="text-sm font-medium text-gray-700">{t.union.common.loading}</span>
+            </div>
+          </div>
+        )}
         <div className="flex justify-between items-center mb-1 pb-1 gap-2">
           <div className="flex gap-1.5 items-center">
             <ColumnSelector
@@ -261,26 +270,29 @@ const UnionMemberListPage = memo(function UnionMemberListPage() {
               buttonRef={columnVisibility.buttonRef}
               onToggleSidebar={columnVisibility.setShowColumnSidebar}
             />
-            <input
-              type="text"
-              placeholder={t.union.member.placeholders.search}
-              value={searchInputValue}
-              onChange={(e) => setSearchInputValue(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
-            />
-            <input
-              type="date"
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+              <input
+                type="text"
+                placeholder={t.union.member.placeholders.search}
+                value={searchInputValue}
+                onChange={(e) => setSearchInputValue(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                className="pl-8 pr-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64 h-8"
+              />
+            </div>
+            <DatePicker
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="px-2 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400"
+              onValueChange={setStartDate}
+              className="h-8 w-36"
+              placeholder="Từ ngày"
             />
             <span className="text-xs text-gray-500">{t.union.member.common.to}</span>
-            <input
-              type="date"
+            <DatePicker
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="px-2 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400"
+              onValueChange={setEndDate}
+              className="h-8 w-36"
+              placeholder="Đến ngày"
             />
             <Button
               onClick={handleSearch}

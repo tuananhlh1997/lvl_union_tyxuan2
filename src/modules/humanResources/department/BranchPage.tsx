@@ -112,16 +112,16 @@ export default function BranchPage() {
   return (
     <>
       <style>{TABLE_HEADER_STYLE}</style>
-      <div className="flex flex-col h-full bg-white">
-        <div className="flex justify-between items-center mb-1 gap-2 p-1">
+      <div className="flex flex-col h-full bg-white p-2 relative">
+        <div className="flex justify-between items-center mb-1 gap-1.5">
           <div className="relative">
-            <Search className="absolute left-2 top-1.5 h-3.5 w-3.5 text-gray-400" />
+            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
             <input
               type="text"
               placeholder={t.branchManagement.search}
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              className="pl-8 pr-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
+              className="pl-8 pr-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64 h-8"
             />
           </div>
 

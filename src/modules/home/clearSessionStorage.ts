@@ -51,6 +51,8 @@ const sessionStorageKeyMap: Record<string, string[]> = {
   'TK-DSDV': ['unionList_searchText', 'unionList_'],
   'TK-MQHHNCC': ['unionRelationship_searchText', 'unionRelationship_'],
   'BC-CD': ['unionReport_searchText', 'unionReport_'],
+  // Báo cáo / Thống kê
+  'BC-TKTS-TCCND6T': ['childSupport_searchText', 'childSupport_'],
 }
 
 export const clearSessionStorageForPage = (menuId: string) => {

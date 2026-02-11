@@ -138,15 +138,16 @@ export default function UnionDisciplineListPage() {
   return (
     <>
       <style>{TABLE_HEADER_STYLE}</style>
-      {isExporting && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
-            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-            <span className="text-sm font-medium text-gray-700">{t.union.common.exporting}</span>
+
+      <div className="flex flex-col h-full bg-white relative p-2">
+        {(isExporting || isLoading) && (
+          <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+            <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
+              <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+              <span className="text-sm font-medium text-gray-700">{isExporting ? t.union.common.exporting : t.union.common.loading}</span>
+            </div>
           </div>
-        </div>
-      )}
-      <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
+        )}
         <div className="flex justify-between items-center mb-1 pb-1 gap-2">
           <div className="flex gap-1.5 items-center">
             <div className="w-24">
@@ -181,26 +182,13 @@ export default function UnionDisciplineListPage() {
           </div>
         </div>
 
-        {isLoading ? (
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.loading}</p>
-          </div>
-        ) : !hasSearched ? (
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.pleaseSearchFirst}</p>
-          </div>
-        ) : disciplineList.length > 0 ? (
-          <StandardDataTable
-            rowData={disciplineList}
-            columnDefs={columns}
-            paginationPageSize={ITEMS_PER_PAGE}
-            onFilterChanged={(data) => setDisplayedData(data)}
-          />
-        ) : (
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.noData}</p>
-          </div>
-        )}
+        <StandardDataTable
+          rowData={disciplineList}
+          columnDefs={columns}
+          paginationPageSize={ITEMS_PER_PAGE}
+          onFilterChanged={(data) => setDisplayedData(data)}
+          emptyMessage={!hasSearched ? t.union.common.pleaseSearchFirst : t.union.common.noData}
+        />
       </div>
     </>
   )

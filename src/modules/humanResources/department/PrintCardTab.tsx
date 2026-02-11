@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { Combobox } from '@/components/ui/combobox'
 import { Button } from '@/components/ui/button'
 import { useSessionStorage } from '@/shared/useSessionStorage'
+import { Search } from 'lucide-react'
 
 export default function PrintCardTab() {
   const { toast } = useToast()
@@ -155,13 +156,16 @@ export default function PrintCardTab() {
   return (
     <div className="flex flex-col h-full">
       <div className="flex justify-between items-center mb-1 pb-1">
-        <input
-          type="text"
-          placeholder="Tìm theo mã, tên đơn vị, xưởng..."
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64"
-        />
+        <div className="relative">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Tìm theo mã, tên đơn vị, xưởng..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            className="pl-8 pr-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64 h-8"
+          />
+        </div>
         <div className="flex gap-1.5">
           {pendingChanges.size > 0 && (
             <span className="text-xs text-gray-600 flex items-center">

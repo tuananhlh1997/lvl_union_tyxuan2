@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { Download, Trash2, ArrowRight, RefreshCw } from 'lucide-react'
+import { Download, Trash2, ArrowRight, RefreshCw, Loader2 } from 'lucide-react'
 import { StandardDataTable } from '@/shared/components/StandardDataTable'
 import type { ColDef } from 'ag-grid-community'
 import { supabase, type RecruitmentPreview } from './supabase'
@@ -225,9 +225,9 @@ export default function PreviewTab({ onTransferToMain, isActive }: PreviewTabPro
   ]
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex justify-between items-center mb-2">
-        <div className="flex gap-2">
+    <div className="flex flex-col h-full relative">
+      <div className="flex justify-between items-center mb-1 pb-1">
+        <div className="flex gap-1.5">
           <Button
             onClick={handleDelete}
             size="sm"
@@ -252,6 +252,15 @@ export default function PreviewTab({ onTransferToMain, isActive }: PreviewTabPro
         </div>
       </div>
 
+      {loading && (
+        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
+            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+            <span className="text-sm font-medium text-gray-700">Đang tải...</span>
+          </div>
+        </div>
+      )}
+
       {!hasLoaded ? (
         <div className="flex flex-col items-center justify-center h-full text-gray-500 gap-3">
           <p>Nhấn nút "Tải lại" để xem dữ liệu hàng chờ</p>
@@ -263,10 +272,6 @@ export default function PreviewTab({ onTransferToMain, isActive }: PreviewTabPro
             <RefreshCw className="h-4 w-4 mr-2" />
             Tải dữ liệu
           </Button>
-        </div>
-      ) : loading ? (
-        <div className="flex items-center justify-center h-full text-gray-500">
-          <p>Đang tải...</p>
         </div>
       ) : (
         <StandardDataTable

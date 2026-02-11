@@ -1,6 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import https from 'https'
+
+// Agent cho HTTPS với self-signed certificate
+const httpsAgent = new https.Agent({
+  rejectUnauthorized: false
+})
 
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
@@ -18,19 +24,72 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     host: '0.0.0.0',
-    port: 5173,
+    port: 8386,
     proxy: {
+      // Mock endpoint cho client-ip trong dev mode
+      // (Endpoint này chỉ tồn tại trong server.cjs production)
+      '/api/client-ip': {
+        target: 'http://localhost:5173', // Không quan trọng vì bypass
+        bypass: (req, res) => {
+          // Lấy IP từ request
+          const clientIp = req.headers['x-forwarded-for'] as string
+            || req.socket?.remoteAddress
+            || '127.0.0.1';
+          const cleanIp = clientIp.replace(/^::ffff:/, '').split(',')[0].trim();
+
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ data: cleanIp, success: true }));
+          return false; // Không proxy, đã xử lý xong
+        }
+      },
+      // Mock endpoint cho server-info trong dev mode
+      '/api/server-info': {
+        target: 'http://localhost:5173',
+        bypass: (_req, res) => {
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({
+            success: true,
+            data: {
+              authUrl: 'https://192.168.60.13:7777 (Production)',
+              backendUrl: 'https://192.168.60.13:7777 (Production)',
+              environment: 'development-production-backend',
+            }
+          }));
+          return false;
+        }
+      },
+      // AUTH SERVER: Trỏ về Production Server (7777)
       '/api/auth-server': {
-        target: 'http://192.168.61.94:5021',
+        target: 'https://192.168.60.13:7777',
         changeOrigin: true,
         secure: false,
+        agent: httpsAgent,
+        cookieDomainRewrite: {
+          "*": ""
+        },
+        configure: (proxy, _options) => {
+          proxy.on('proxyRes', (proxyRes, req, _res) => {
+            if (proxyRes.headers['set-cookie']) {
+              proxyRes.headers['set-cookie'] = proxyRes.headers['set-cookie'].map((cookie) => {
+                return cookie
+                  .replace(/;? ?Secure/gi, '')
+                  .replace(/;? ?SameSite=None/gi, '')
+                  .replace(/;? ?SameSite=Strict/gi, '');
+              });
+            }
+          });
+        }
       },
 
-
+      // MAIN BACKEND: Trỏ về Production Server (7777)
       '/api': {
-        target: 'http://192.168.61.94:3333',
+        target: 'https://192.168.60.13:7777',
         changeOrigin: true,
         secure: false,
+        agent: httpsAgent,
+        cookieDomainRewrite: {
+          "*": ""
+        },
         configure: (proxy, options) => {
           proxy.on('proxyReq', (proxyReq, req) => {
             const realIp = req.socket.remoteAddress?.replace('::ffff:', '') || '';

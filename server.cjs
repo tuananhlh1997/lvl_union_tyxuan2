@@ -6,6 +6,7 @@ const compression = require('compression');
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
+const net = require('net');
 
 
 // Load environment variables for local dev
@@ -72,18 +73,46 @@ app.get('/metrics', async (req, res) => {
 // Enable gzip compression
 app.use(compression());
 
+// ============ CLIENT IP ENDPOINT ============
+// Endpoint để lấy IP client trực tiếp từ Express (không qua backend)
+app.get('/api/client-ip', (req, res) => {
+    const clientIp = req.headers['x-forwarded-for']
+        || req.socket?.remoteAddress
+        || req.ip
+        || 'unknown';
 
+    // Clean up IPv6 prefix if present (::ffff:192.168.1.1 -> 192.168.1.1)
+    const cleanIp = clientIp.toString().replace(/^::ffff:/, '').split(',')[0].trim();
 
-// Proxy requests for Auth Server (Login/Refresh) to specific IP
+    console.log(`[Client IP] Request from: ${cleanIp}`);
+    res.json({ data: cleanIp, success: true });
+});
+
+// ============ SERVER INFO ENDPOINT (Admin Only) ============
+// Endpoint để hiển thị thông tin server cho admin
+app.get('/api/server-info', (req, res) => {
+    res.json({
+        success: true,
+        data: {
+            backendUrl: BACKEND_URL,
+            environment: process.env.NODE_ENV || 'development',
+            serverPort: PORT,
+            serverTime: new Date().toISOString()
+        }
+    });
+});
+
+// Proxy requests for Auth Server (Login/Refresh) - sử dụng BACKEND_URL
 app.use('/api/auth-server', createProxyMiddleware({
-    target: 'http://192.168.61.94:5021',
+    target: BACKEND_URL, // Dùng cùng backend URL (prod: 60.13:7777, dev: 61.94:3333)
     changeOrigin: true,
+    secure: false, // Cho phép self-signed certificate
     pathRewrite: (path, req) => {
         return '/api/auth-server' + path;
     },
 
     onProxyReq: (proxyReq, req, res) => {
-        console.log(`[AuthProxy] ${req.method} ${req.originalUrl} -> http://192.168.61.94:5021${proxyReq.path}`);
+        console.log(`[AuthProxy] ${req.method} ${req.originalUrl} -> ${BACKEND_URL}${proxyReq.path}`);
     },
     onError: (err, req, res) => {
         console.error('[AuthProxy Error]', err);
@@ -103,8 +132,20 @@ app.use('/api', createProxyMiddleware({
         return '/api' + path;
     },
     onProxyReq: (proxyReq, req, res) => {
+        // Forward client IP to backend
+        const clientIp = req.headers['x-forwarded-for']
+            || req.socket?.remoteAddress
+            || req.ip
+            || 'unknown';
+
+        // Clean up IPv6 prefix if present (::ffff:192.168.1.1 -> 192.168.1.1)
+        const cleanIp = clientIp.replace(/^::ffff:/, '');
+
+        proxyReq.setHeader('X-Forwarded-For', cleanIp);
+        proxyReq.setHeader('X-Real-IP', cleanIp);
+
         const targetPath = proxyReq.path;
-        console.log(`[Proxy] ${req.method} ${req.originalUrl} -> ${BACKEND_URL}${targetPath}`);
+        console.log(`[Proxy] ${req.method} ${req.originalUrl} -> ${BACKEND_URL}${targetPath} (Client: ${cleanIp})`);
     },
     onError: (err, req, res) => {
         errorCount.inc();
@@ -324,11 +365,71 @@ if (fs.existsSync(keyPath) && fs.existsSync(certPath)) {
         const certificate = fs.readFileSync(certPath, 'utf8');
         const credentials = { key: privateKey, cert: certificate };
 
-        // Create HTTPS server
+        // Create HTTPS server (but don't listen yet if we use protocol sniffing)
         const httpsServer = https.createServer(credentials, app);
-        httpsServer.listen(PROD_PORT, HOST, () => {
-            console.log(`[HTTPS] Server running on https://${HOST}:${PROD_PORT}`);
-        });
+
+        if (process.env.NODE_ENV === 'production') {
+            // Production: Force HTTP -> HTTPS redirect on the same port
+            // We use a TCP server to inspect the first byte of the connection
+            const proxyServer = net.createServer((socket) => {
+                socket.once('data', (buffer) => {
+                    socket.pause();
+
+                    // Check for TLS Handshake (Byte 0x16 = 22)
+                    if (buffer && buffer[0] === 22) {
+                        // It is HTTPS traffic: Forward to HTTPS server
+                        socket.unshift(buffer);
+                        httpsServer.emit('connection', socket);
+                        // Resume socket on next tick to ensure data flow
+                        process.nextTick(() => socket.resume());
+                    } else {
+                        // It is likely HTTP traffic: Redirect
+                        try {
+                            const str = buffer.toString('utf8');
+                            // Extract Host header
+                            const matchHost = str.match(/Host:\s*([^\r\n]+)/i);
+                            const hostHeader = matchHost ? matchHost[1] : `${HOST}:${PROD_PORT}`;
+
+                            // Extract URL Path
+                            const matchPath = str.match(/^[A-Z]+\s+([^\s]+)\s+HTTP/);
+                            const reqPath = matchPath ? matchPath[1] : '/';
+
+                            const redirectUrl = `https://${hostHeader}${reqPath}`;
+
+                            // Send 301 Redirect
+                            const response = `HTTP/1.1 301 Moved Permanently\r\n` +
+                                `Location: ${redirectUrl}\r\n` +
+                                `Content-Type: text/html\r\n` +
+                                `Connection: close\r\n` +
+                                `\r\n` +
+                                `<html><body><h1>Moved Permanently</h1><p>Redirecting to <a href="${redirectUrl}">${redirectUrl}</a></p></body></html>`;
+
+                            socket.end(response);
+                        } catch (err) {
+                            socket.end();
+                        }
+                    }
+                });
+
+                socket.on('error', (err) => {
+                    // Ignore common connection errors
+                    if (err.code !== 'ECONNRESET') {
+                        console.error('[TCP Proxy Error]', err);
+                    }
+                });
+            });
+
+            proxyServer.listen(PROD_PORT, HOST, () => {
+                console.log(`[Dual-Stack] Server running on https://${HOST}:${PROD_PORT} (Auto-redirect from HTTP)`);
+            });
+
+        } else {
+            // Development/Other: Standard HTTPS Listener
+            httpsServer.listen(PROD_PORT, HOST, () => {
+                console.log(`[HTTPS] Server running on https://${HOST}:${PROD_PORT}`);
+            });
+        }
+
     } catch (e) {
         console.error('[HTTPS] Failed to start HTTPS server, falling back to HTTP:', e.message);
         // Fallback to HTTP

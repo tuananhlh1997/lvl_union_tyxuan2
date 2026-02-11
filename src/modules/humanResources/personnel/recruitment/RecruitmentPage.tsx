@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { Download, Search, Plus, X } from 'lucide-react'
+import { Download, Search, Plus, X, Loader2 } from 'lucide-react'
 import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE, ColumnSelector } from '@/shared/components'
@@ -18,6 +18,7 @@ import { PersonInfoDialog } from './PersonInfoDialog'
 import ConfirmedRecruitmentTab from './ConfirmedRecruitmentTab'
 import PreviewTab from './PreviewTab'
 import type { RecruitmentPreview } from './supabase'
+import { DatePicker } from '@/components/ui/date_picker'
 
 const ITEMS_PER_PAGE = 50
 
@@ -82,10 +83,10 @@ export default function RecruitmentPage() {
   const [isEditing, setIsEditing] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [selectedCount, setSelectedCount] = useState(0)
-  
+
   const confirmMutation = useConfirmRecruitment()
   const gridRef = useRef<any>(null)
-  
+
   const { data: recruitments = [], isLoading, refetch } = useRecruitments(searchParams)
 
   const canExport = permissions?.can_Export ?? false
@@ -188,7 +189,7 @@ export default function RecruitmentPage() {
       })
       return
     }
-    
+
     try {
       await confirmMutation.mutateAsync({
         id: recruitment.id,
@@ -211,12 +212,12 @@ export default function RecruitmentPage() {
 
   const handleConfirmSelected = async () => {
     if (!gridRef.current) return
-    
+
     const selectedRows = gridRef.current.getSelectedRows()
 
     if (selectedRows.length === 0) {
       toast({
-        title: 'Thông báo', 
+        title: 'Thông báo',
         description: 'Không có hồ sơ nào để xác nhận',
         variant: 'default',
       })
@@ -357,10 +358,10 @@ export default function RecruitmentPage() {
   // Hàm kiểm tra row có thể chọn được không
   const isRowSelectable = (params: any) => {
     const data = params.data || params
-    return !data?.confirm && 
-           data?.ketQuaPhongVan === 'Đạt' && 
-           !!data?.ngayPv && 
-           !!data?.ngayDiLamChinhThuc
+    return !data?.confirm &&
+      data?.ketQuaPhongVan === 'Đạt' &&
+      !!data?.ngayPv &&
+      !!data?.ngayDiLamChinhThuc
   }
 
   const columns: ColDef[] = useMemo(() => [
@@ -385,11 +386,10 @@ export default function RecruitmentPage() {
           <button
             onClick={() => handleConfirmClick(params.data)}
             disabled={confirmMutation.isPending || params.data.ketQuaPhongVan !== 'Đạt' || params.data.daChuyen || (!params.data.confirm && (!params.data.ngayPv || !params.data.ngayDiLamChinhThuc))}
-            className={`px-1.5 py-0.5 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${
-              params.data.confirm 
-                ? 'bg-green-500 hover:bg-green-600' 
-                : 'bg-blue-500 hover:bg-blue-600'
-            }`}
+            className={`px-1.5 py-0.5 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors ${params.data.confirm
+              ? 'bg-green-500 hover:bg-green-600'
+              : 'bg-blue-500 hover:bg-blue-600'
+              }`}
             title={params.data.confirm ? 'Bỏ xác nhận' : 'Xác nhận'}
           >
             {params.data.confirm ? (
@@ -529,14 +529,21 @@ export default function RecruitmentPage() {
   return (
     <>
       <style>{TABLE_HEADER_STYLE}</style>
-      <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
+      <div className="flex flex-col h-full bg-white relative p-2">
+        {(isLoading) && (
+          <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+            <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
+              <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+              <span className="text-sm font-medium text-gray-700">Đang tải...</span>
+            </div>
+          </div>
+        )}
         <div className="relative mb-2 px-0.5">
           <div className="flex gap-4 border-b-2 border-gray-200">
             <button
               onClick={() => setActiveTab('preview')}
-              className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${
-                activeTab === 'preview' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
-              }`}
+              className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${activeTab === 'preview' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
+                }`}
             >
               <span className="flex items-center gap-1.5">
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -548,9 +555,8 @@ export default function RecruitmentPage() {
             </button>
             <button
               onClick={() => setActiveTab('all')}
-              className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${
-                activeTab === 'all' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
-              }`}
+              className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${activeTab === 'all' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
+                }`}
             >
               <span className="flex items-center gap-1.5">
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
@@ -562,9 +568,8 @@ export default function RecruitmentPage() {
             </button>
             <button
               onClick={() => setActiveTab('confirmed')}
-              className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${
-                activeTab === 'confirmed' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
-              }`}
+              className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${activeTab === 'confirmed' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
+                }`}
             >
               <span className="flex items-center gap-1.5">
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -578,7 +583,7 @@ export default function RecruitmentPage() {
         </div>
 
         {activeTab === 'preview' ? (
-          <PreviewTab 
+          <PreviewTab
             isActive={activeTab === 'preview'}
             onTransferToMain={(dataList: RecruitmentPreview[]) => {
               if (dataList.length === 1) {
@@ -626,8 +631,8 @@ export default function RecruitmentPage() {
           />
         ) : activeTab === 'all' ? (
           <>
-            <div className="flex justify-between items-center mb-1 gap-2">
-              <div className="flex gap-3 items-center">
+            <div className="flex justify-between items-center mb-1 pb-1 gap-2">
+              <div className="flex gap-1.5 items-center flex-wrap">
                 <ColumnSelector
                   columns={columns}
                   visibleColumns={columnVisibility.visibleColumns}
@@ -648,18 +653,16 @@ export default function RecruitmentPage() {
                   </Button>
                 </div>
                 <label className="text-xs whitespace-nowrap">Từ ngày:</label>
-                <input
-                  type="date"
+                <DatePicker
                   value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="px-2 py-1 border border-gray-300 rounded text-xs h-[27px]"
+                  onValueChange={setFromDate}
+                  className="h-8 w-36"
                 />
                 <label className="text-xs whitespace-nowrap">Đến ngày:</label>
-                <input
-                  type="date"
+                <DatePicker
                   value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="px-2 py-1 border border-gray-300 rounded text-xs h-[27px]"
+                  onValueChange={setToDate}
+                  className="h-8 w-36"
                 />
                 <label className="text-xs whitespace-nowrap">Quét CCCD:</label>
                 <input
@@ -667,7 +670,7 @@ export default function RecruitmentPage() {
                   value={cccdInput}
                   onChange={(e) => setCccdInput(e.target.value)}
                   placeholder="Nhập CCCD hoặc quét mã QR"
-                  className="px-3 py-1 border border-gray-300 rounded text-xs h-[27px] w-64 focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400"
+                  className="px-2 py-1 border border-gray-300 rounded text-xs h-8 w-64 focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400"
                 />
                 <div className="flex items-center gap-4 ml-4 pl-4 border-l border-gray-300">
                   <div className="flex items-center gap-2">
@@ -691,7 +694,7 @@ export default function RecruitmentPage() {
                   Thêm
                 </Button>
                 <Button
-                  onClick={() => {}}
+                  onClick={() => { }}
                   size="sm"
                   className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
                   disabled={!canExport}
@@ -746,7 +749,7 @@ export default function RecruitmentPage() {
                 }}
               />
             )}
-            </>
+          </>
         ) : activeTab === 'confirmed' ? (
           <ConfirmedRecruitmentTab recruitments={recruitments} isLoading={isLoading} onRefresh={refetch} />
         ) : null}
@@ -782,7 +785,7 @@ export default function RecruitmentPage() {
           }
         }}
         onSuccess={handleSearch}
-        prefilledData={prefilledData} 
+        prefilledData={prefilledData}
         isEditing={isEditing}
         readonly={prefilledData?.confirm}
       />

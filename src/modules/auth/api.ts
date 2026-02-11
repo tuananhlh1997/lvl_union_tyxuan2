@@ -26,14 +26,8 @@ export const authAPI = {
   },
 
   getIpAddress: async (): Promise<ApiResponse<string>> => {
-    const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
-    const response = await fetch(`${BACKEND_URL}/api/Common/getIpAddress`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-    return response.json();
+    // Gọi endpoint trên Express server để lấy IP client trực tiếp
+    const response = await axiosInstance.get<ApiResponse<string>>('/client-ip');
+    return response.data;
   },
 };

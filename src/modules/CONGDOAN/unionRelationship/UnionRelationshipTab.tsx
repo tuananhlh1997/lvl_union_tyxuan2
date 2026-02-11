@@ -3,7 +3,7 @@ import { useQuery, useMutation } from '@tanstack/react-query'
 import { StandardDataTable } from '@/shared/components'
 import type { ColDef } from 'ag-grid-community'
 import { Button } from '@/components/ui/button'
-import { Download, Edit, Trash2 } from 'lucide-react'
+import { Download, Edit, Trash2, Loader2 } from 'lucide-react'
 import { getUnionRelationshipApi, type UnionRelationship } from './api'
 import { toast } from '@/components/ui/use-toast'
 import { exportToExcel } from '@/shared/utils/excelExport'
@@ -158,7 +158,15 @@ export default function UnionRelationshipTab() {
   })
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full relative pt-1">
+      {(exportMutation.isPending || isLoading) && (
+        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
+            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+            <span className="text-sm font-medium text-gray-700">{exportMutation.isPending ? t.union.common.exporting : t.union.common.loading}</span>
+          </div>
+        </div>
+      )}
       <div className="flex justify-between items-center mb-1 pb-1 gap-2">
         <div className="flex gap-1.5 items-center">
           <label className="text-xs font-medium text-gray-700">{t.union.relationship.labels.empId}:</label>
@@ -168,7 +176,7 @@ export default function UnionRelationshipTab() {
             value={personSerialKey}
             onChange={(e) => setPersonSerialKey(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-40"
+            className="px-3 py-1.5 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-40 h-8"
           />
           <Button
             onClick={handleSearch}
@@ -201,40 +209,21 @@ export default function UnionRelationshipTab() {
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.loading}</p>
-          </div>
-        </div>
-      ) : !hasSearched ? (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.relationship.messages.pleaseEnterEmpIdSearch}</p>
-          </div>
-        </div>
-      ) : relationshipList.length > 0 ? (
-        <>
-          <StandardDataTable
-            rowData={relationshipList}
-            columnDefs={columns}
-            paginationPageSize={ITEMS_PER_PAGE}
-            onFilterChanged={(data) => setDisplayedData(data)}
-            onGridReady={(params) => {
-              gridApiRef.current = params.api
-            }}
-          />
-          <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
-            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
-              <span className="text-xs font-bold text-gray-700">{t.union.common.total}</span>
-              <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : relationshipList).length.toLocaleString('vi-VN')}</span>
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.noData}</p>
+      <StandardDataTable
+        rowData={relationshipList}
+        columnDefs={columns}
+        paginationPageSize={ITEMS_PER_PAGE}
+        onFilterChanged={(data) => setDisplayedData(data)}
+        onGridReady={(params) => {
+          gridApiRef.current = params.api
+        }}
+        emptyMessage={!hasSearched ? t.union.relationship.messages.pleaseEnterEmpIdSearch : t.union.common.noData}
+      />
+      {relationshipList.length > 0 && (
+        <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
+          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
+            <span className="text-xs font-bold text-gray-700">{t.union.common.total}</span>
+            <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : relationshipList).length.toLocaleString('vi-VN')}</span>
           </div>
         </div>
       )}

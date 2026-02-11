@@ -305,21 +305,12 @@ function UnionVisitTab() {
   }
 
   return (
-    <div className="flex flex-col h-full">
-      <style>
-        {TABLE_HEADER_STYLE}
-        {`
-          .ag-header-cell-text {
-            white-space: pre-line !important;
-            line-height: 1.2 !important;
-          }
-        `}
-      </style>
-      {isExporting && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
+    <div className="flex flex-col h-full relative pt-1">
+      {(isExporting || isLoading) && (
+        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
             <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-            <span className="text-sm font-medium text-gray-700">{t.union.common.exporting}</span>
+            <span className="text-sm font-medium text-gray-700">{isExporting ? t.union.common.exporting : t.union.common.loading}</span>
           </div>
         </div>
       )}
@@ -331,7 +322,7 @@ function UnionVisitTab() {
               value={fromDate}
               onValueChange={setFromDate}
               placeholder="dd-mm-yyyy"
-              className="w-36"
+              className="w-36 h-8"
             />
           </div>
           <div className="flex items-center gap-1">
@@ -340,7 +331,7 @@ function UnionVisitTab() {
               value={toDate}
               onValueChange={setToDate}
               placeholder="dd-mm-yyyy"
-              className="w-36"
+              className="w-36 h-8"
             />
           </div>
           <Button
@@ -373,32 +364,13 @@ function UnionVisitTab() {
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.loading}</p>
-          </div>
-        </div>
-      ) : !hasSearched ? (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.pleaseSelectDateRange}</p>
-          </div>
-        </div>
-      ) : visitList.length > 0 ? (
-        <StandardDataTable
-          rowData={visitList}
-          columnDefs={columns}
-          paginationPageSize={ITEMS_PER_PAGE}
-          onFilterChanged={(data) => setDisplayedData(data)}
-        />
-      ) : (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.noData}</p>
-          </div>
-        </div>
-      )}
+      <StandardDataTable
+        rowData={visitList}
+        columnDefs={columns}
+        paginationPageSize={ITEMS_PER_PAGE}
+        onFilterChanged={(data) => setDisplayedData(data)}
+        emptyMessage={!hasSearched ? t.union.common.pleaseSelectDateRange : t.union.common.noData}
+      />
       <AddUnionVisitDialog open={showAddDialog} onOpenChange={setShowAddDialog} onSuccess={handleDialogSuccess} />
       <AddUnionVisitDialog open={!!editingRow} onOpenChange={(open) => !open && setEditingRow(null)} onSuccess={handleDialogSuccess} editingData={editingRow} />
     </div>
@@ -412,7 +384,7 @@ const UnionCareListPage = memo(function UnionCareListPage() {
   return (
     <>
       <style>{TABLE_HEADER_STYLE}</style>
-      <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
+      <div className="flex flex-col h-full bg-white relative p-2">
         <div className="relative mb-2 px-0.5">
           <div className="flex gap-4 border-b-2 border-gray-200">
             <button

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components';
 import type { ColDef } from 'ag-grid-community';
 import { Button } from '@/components/ui/button';
-import { RotateCcw, Trash2, RefreshCw, Info, CheckCircle } from 'lucide-react';
+import { RotateCcw, Trash2, RefreshCw, Info, CheckCircle, Users, Building2 } from 'lucide-react';
 
 import {
     AlertDialog,
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from '@/components/ui/use-toast';
 import dayjs from 'dayjs';
+import { fetchVersion } from '@/config/appVersion';
 
 interface VersionInfo {
     version: string;
@@ -31,6 +32,8 @@ interface VersionData {
     versions: VersionInfo[];
     currentVersion: VersionInfo | null;
 }
+
+type AppType = 'hr' | 'cd';
 
 // Custom styles for version table with 36px row height
 const VERSION_TABLE_STYLE = `
@@ -51,27 +54,47 @@ const VERSION_TABLE_STYLE = `
 `
 
 export default function VersionManagementPage() {
+    const [selectedApp, setSelectedApp] = useState<AppType>('hr');
     const [data, setData] = useState<VersionData>({ success: false, versions: [], currentVersion: null });
+    const [hrVersion, setHrVersion] = useState<VersionInfo | null>(null);
+    const [cdVersion, setCdVersion] = useState<VersionInfo | null>(null);
     const [loading, setLoading] = useState(false);
     const [isRollbackOpen, setIsRollbackOpen] = useState(false);
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [selectedVersion, setSelectedVersion] = useState<VersionInfo | null>(null);
     const [versionToDelete, setVersionToDelete] = useState<string | null>(null);
 
+    // Fetch current versions for both HR and CD
+    const fetchCurrentVersions = async () => {
+        const [hr, cd] = await Promise.all([
+            fetchVersion('hr'),
+            fetchVersion('cd')
+        ]);
+        setHrVersion({ version: hr.version, buildDate: hr.buildDate, copyright: hr.copyright });
+        setCdVersion({ version: cd.version, buildDate: cd.buildDate, copyright: cd.copyright });
+    };
+
     const fetchVersions = async () => {
         setLoading(true);
 
-        // DEV MODE: Use Mock Data immediately
+        // Fetch current versions
+        await fetchCurrentVersions();
+
+        // DEV MODE: Use Mock Data immediately  
         if (import.meta.env.DEV) {
             console.log('DEV Mode: Using mock data for versions');
+            const currentVer = selectedApp === 'hr' ? hrVersion : cdVersion;
             setTimeout(() => {
                 setData({
                     success: true,
-                    currentVersion: { version: '1.0.21', buildDate: '2026-02-06', buildTime: '2026-02-06T11:30:00Z', copyright: '© IT HR B Team' },
-                    versions: [
+                    currentVersion: currentVer,
+                    versions: selectedApp === 'hr' ? [
                         { version: '1.0.20', buildDate: '2026-02-06', backupDate: '2026-02-06T11:25:00Z', folder: 'v1.0.20' },
                         { version: '1.0.19', buildDate: '2026-02-05', backupDate: '2026-02-06T10:00:00Z', folder: 'v1.0.19' },
                         { version: '1.0.18', buildDate: '2026-02-04', backupDate: '2026-02-05T14:30:00Z', folder: 'v1.0.18' },
+                    ] : [
+                        { version: '2.0.5', buildDate: '2026-02-06', backupDate: '2026-02-06T09:00:00Z', folder: 'v2.0.5' },
+                        { version: '2.0.4', buildDate: '2026-02-05', backupDate: '2026-02-05T16:00:00Z', folder: 'v2.0.4' },
                     ]
                 });
                 setLoading(false);
@@ -81,7 +104,7 @@ export default function VersionManagementPage() {
 
         try {
             // Fetch dynamic versions list from server API (not static file)
-            const response = await fetch('/version-api/list');
+            const response = await fetch(`/version-api/list?app=${selectedApp}`);
 
 
             if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
@@ -101,8 +124,12 @@ export default function VersionManagementPage() {
     };
 
     useEffect(() => {
-        fetchVersions();
+        fetchCurrentVersions();
     }, []);
+
+    useEffect(() => {
+        fetchVersions();
+    }, [selectedApp]);
 
     const [isRollingBack, setIsRollingBack] = useState(false);
     const [rollbackSuccess, setRollbackSuccess] = useState(false);
@@ -274,26 +301,94 @@ export default function VersionManagementPage() {
             <style>{TABLE_HEADER_STYLE}</style>
             <style>{VERSION_TABLE_STYLE}</style>
             <div className="flex flex-col h-full bg-white relative">
-                {/* Header with current version info */}
+                {/* Version Cards - Show both HR and CD */}
+                <div className="grid grid-cols-2 gap-4 mb-3">
+                    {/* HR Version Card */}
+                    <div
+                        className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${selectedApp === 'hr'
+                            ? 'border-blue-500 bg-blue-50'
+                            : 'border-gray-200 bg-gray-50 hover:border-blue-300'
+                            }`}
+                        onClick={() => setSelectedApp('hr')}
+                    >
+                        <div className="flex items-center gap-3">
+                            <div className={`p-2 rounded-lg ${selectedApp === 'hr' ? 'bg-blue-500' : 'bg-gray-400'}`}>
+                                <Users className="w-5 h-5 text-white" />
+                            </div>
+                            <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm font-bold text-gray-700">HR System</span>
+                                    {selectedApp === 'hr' && (
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-blue-500 text-white">
+                                            Đang xem
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                    <span className="text-lg font-bold text-blue-600">
+                                        v{hrVersion?.version || 'Loading...'}
+                                    </span>
+                                    {hrVersion?.buildDate && (
+                                        <span className="text-[10px] text-gray-400">
+                                            Build: {hrVersion.buildDate}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* CD Version Card */}
+                    <div
+                        className={`p-3 rounded-lg border-2 cursor-pointer transition-all ${selectedApp === 'cd'
+                            ? 'border-red-500 bg-red-50'
+                            : 'border-gray-200 bg-gray-50 hover:border-red-300'
+                            }`}
+                        onClick={() => setSelectedApp('cd')}
+                    >
+                        <div className="flex items-center gap-3">
+                            <div className={`p-2 rounded-lg ${selectedApp === 'cd' ? 'bg-red-500' : 'bg-gray-400'}`}>
+                                <Building2 className="w-5 h-5 text-white" />
+                            </div>
+                            <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-sm font-bold text-gray-700">Công Đoàn</span>
+                                    {selectedApp === 'cd' && (
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-medium bg-red-500 text-white">
+                                            Đang xem
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                    <span className="text-lg font-bold text-red-600">
+                                        v{cdVersion?.version || 'Loading...'}
+                                    </span>
+                                    {cdVersion?.buildDate && (
+                                        <span className="text-[10px] text-gray-400">
+                                            Build: {cdVersion.buildDate}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Header with actions */}
                 <div className="flex justify-between items-center mb-2 pb-2 border-b border-gray-200">
-                    <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2">
-                            <Info className="w-4 h-4 text-blue-600" />
-                            <span className="text-xs text-gray-500">Phiên bản hiện tại:</span>
-                            <span className="text-sm font-bold text-blue-600">
-                                v{data.currentVersion?.version || 'Unknown'}
+                    <div className="flex items-center gap-3">
+                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg ${selectedApp === 'hr' ? 'bg-blue-100' : 'bg-red-100'
+                            }`}>
+                            {selectedApp === 'hr' ? (
+                                <Users className="w-4 h-4 text-blue-600" />
+                            ) : (
+                                <Building2 className="w-4 h-4 text-red-600" />
+                            )}
+                            <span className={`text-xs font-semibold ${selectedApp === 'hr' ? 'text-blue-600' : 'text-red-600'
+                                }`}>
+                                Quản lý backup: {selectedApp === 'hr' ? 'HR System' : 'Công Đoàn'}
                             </span>
                         </div>
-                        {data.currentVersion?.buildDate && (
-                            <div className="text-xs text-gray-400">
-                                Build: {data.currentVersion.buildDate}
-                            </div>
-                        )}
-                        {data.currentVersion?.buildTime && (
-                            <div className="text-xs text-gray-400">
-                                Deploy: {formatDate(data.currentVersion.buildTime)}
-                            </div>
-                        )}
                     </div>
                     <Button
                         onClick={fetchVersions}
@@ -417,9 +512,6 @@ export default function VersionManagementPage() {
                     </div>
                 </div>
             )}
-
-
-
         </>
     );
 }

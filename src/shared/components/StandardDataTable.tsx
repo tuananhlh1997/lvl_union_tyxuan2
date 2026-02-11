@@ -2,7 +2,7 @@ import React from "react";
 import { AgGridReact } from "ag-grid-react";
 import { ModuleRegistry, AllCommunityModule, themeQuartz } from "ag-grid-community";
 import "ag-grid-community/styles/ag-theme-quartz.css";
-import type { ColDef, RowSelectionOptions } from "ag-grid-community";
+import type { ColDef, ColGroupDef, RowSelectionOptions } from "ag-grid-community";
 import { useLanguage } from "@/shared/i18n/useLanguage";
 
 ModuleRegistry.registerModules([AllCommunityModule]);
@@ -15,13 +15,11 @@ export const TABLE_HEADER_STYLE = `
     --ag-row-height: 24px;
     --ag-row-border-width: 1px;
     --ag-header-height: 36px;
-    contain: layout style;
   }
   
   /* Fix CLS - Header viewport có kích thước cố định */
   .ag-header-viewport {
     min-height: 36px;
-    height: 36px !important;
   }
   
   /* Fix CLS - Center cols viewport */
@@ -29,27 +27,60 @@ export const TABLE_HEADER_STYLE = `
     /* contain removed to fix display issues */
   }
   
-  /* Fix CLS - Pagination panel có kích thước cố định */
+  /* Pagination text spacing only */
+  .ag-paging-row-summary-panel span,
+  .ag-paging-description span {
+    margin: 0 2px;
+  }
+  
+  /* Alignment fix for pagination elements */
   .ag-paging-panel {
-    height: 42px !important;
-    min-height: 42px !important;
-    max-height: 42px !important;
-    padding: 0 8px !important;
-    contain: layout;
+    align-items: center !important;
   }
-  
-  /* Fix CLS - Page size selector có kích thước ổn định */
   .ag-paging-page-size {
-    min-width: 180px;
-    contain: layout;
+    display: flex !important;
+    align-items: center !important;
   }
-  
-  /* Fix CLS - Summary panel có kích thước ổn định */
+  /* Force the internal label and wrapper to align center */
+  .ag-paging-page-size .ag-picker-field {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    height: 100% !important;
+  }
+  /* Remove default margins/heights that cause misalignment */
+  .ag-paging-page-size .ag-label {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: normal !important;
+  }
+  .ag-paging-page-size .ag-picker-field-wrapper {
+    min-height: 26px !important;
+    height: 26px !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  /* Fix vertical alignment for navigation buttons and text */
   .ag-paging-page-summary-panel {
-    min-width: 200px;
-    contain: layout;
+    display: flex !important;
+    align-items: center !important;
   }
   
+  .ag-paging-button {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 24px !important; /* Fixed height for buttons */
+    width: 24px !important;
+  }
+
+  .ag-paging-description {
+    display: flex !important;
+    align-items: center !important;
+    margin: 0 4px !important;
+  }
+
   .ag-header-cell-text { font-weight: bold; font-size: 11px; }
   .ag-cell { 
     font-size: 11px !important; 
@@ -109,11 +140,21 @@ export const TABLE_HEADER_STYLE = `
     content: "Kích thước trang:" !important;
     font-size: 12px !important;
   }
+  
+  /* CSS cho column groups */
+  .header-red-bg {
+    background-color: #ef4444 !important;
+    color: white !important;
+  }
+  
+  .ag-header-group-cell-label {
+    justify-content: center !important;
+  }
 `;
 
 export interface StandardDataTableProps<T> {
   rowData: T[];
-  columnDefs: ColDef<T>[];
+  columnDefs: (ColDef<T> | ColGroupDef<T>)[];
   paginationPageSize?: number;
   paginationPageSizeSelector?: number[];
   onGridReady?: (params: any) => void;
@@ -132,6 +173,11 @@ export interface StandardDataTableProps<T> {
   onFilterChanged?: (data: T[]) => void;
   rowHeight?: number;
   suppressRowClickSelection?: boolean;
+  pinnedBottomRowData?: any[];
+  suppressRowTransform?: boolean;
+  suppressRowVirtualisation?: boolean;
+  suppressColumnVirtualisation?: boolean; // THÊM DÒNG NÀY
+  headerHeight?: number;
 }
 
 export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<any>>(
@@ -150,13 +196,18 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
       getRowId,
       getRowStyle,
       getRowClass,
-      enableCellTextSelection,
+      enableCellTextSelection = true,
       ensureDomOrder,
       onSelectionChanged,
       domLayout,
       onFilterChanged,
       rowHeight,
       suppressRowClickSelection,
+      pinnedBottomRowData,
+      suppressRowTransform,
+      suppressRowVirtualisation,
+      suppressColumnVirtualisation, // THÊM DÒNG NÀY
+      headerHeight,
     },
     ref
   ) => {
@@ -205,8 +256,8 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
         endsWith: "Kết thúc bằng",
         page: "Trang",
         more: "Thêm",
-        to: "đến",
-        of: "của",
+        to: " đến ",
+        of: " của ",
         first: "Trang đầu",
         last: "Trang cuối",
         next: "Trang sau",
@@ -254,7 +305,7 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
     }, [rowSelection, suppressRowClickSelection]);
 
     const gridContent = (
-      <div className="ag-theme-quartz" style={{ width: "100%", height: "100%" } as any}>
+      <div className="ag-theme-quartz" style={{ width: "100%", height: "100%", overflow: "hidden" } as any}>
         <AgGridReact
           ref={gridApiRef}
           rowData={rowData}
@@ -263,7 +314,7 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
           pagination={pagination}
           paginationPageSize={paginationPageSize}
           paginationPageSizeSelector={paginationPageSizeSelector}
-          headerHeight={36}
+          headerHeight={headerHeight || 36}
           rowHeight={rowHeight}
           theme={myTheme}
           rowSelection={finalRowSelection}
@@ -277,6 +328,12 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
           domLayout={domLayout}
           onFilterChanged={handleFilterChanged}
           localeText={agGridLocale}
+          animateRows={false}
+          suppressAnimationFrame={true}
+          pinnedBottomRowData={pinnedBottomRowData}
+          suppressRowTransform={suppressRowTransform}
+          suppressRowVirtualisation={suppressRowVirtualisation}
+          suppressColumnVirtualisation={suppressColumnVirtualisation} // THÊM DÒNG NÀY
         />
       </div>
     );
@@ -293,7 +350,7 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
     return (
       <>
         <style>{TABLE_HEADER_STYLE}</style>
-        <div className="rounded-lg shadow flex-1 flex flex-col bg-white border border-gray-200 relative">
+        <div className="rounded-lg shadow flex-1 flex flex-col bg-white border border-gray-200 relative min-h-0 overflow-hidden">
           {rowData.length > 0 ? gridContent : <div className="flex items-center justify-center h-full text-gray-500"><p>{emptyMessage}</p></div>}
         </div>
       </>

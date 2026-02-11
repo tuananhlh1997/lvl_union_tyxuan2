@@ -1,0 +1,23 @@
+<svg width="36" height="32" viewBox="0 0 36 32" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#3b82f6;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1d4ed8;stop-opacity:1" />
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  
+  <!-- Rect width 36 matches viewBox width. Height 24 centered in 32 (y=4) -->
+  <rect x="0" y="4" width="36" height="24" rx="6" fill="url(#grad1)" />
+  
+  <!-- Inner stroke -->
+  <rect x="0.5" y="4.5" width="35" height="23" rx="5.5" fill="none" 
+        stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+  
+  <!-- Text centered -->
+  <text x="50%" y="50%" font-family="'Segoe UI', Arial, sans-serif" 
+        font-size="14" font-weight="900" fill="white" 
+        text-anchor="middle" dominant-baseline="central" letter-spacing="1">LVL</text>
+</svg>

@@ -18,7 +18,8 @@
     "pm2:logs": "pm2 logs hr-frontend",
     "pm2:status": "pm2 status",
     "deploy": "npm run build && npm run pm2:start",
-    "push": "powershell -ExecutionPolicy Bypass -File deploy-production.ps1"
+    "push": "powershell -ExecutionPolicy Bypass -File deploy-production.ps1",
+    "pushCD": "powershell -ExecutionPolicy Bypass -File deploy-production-cd.ps1"
   },
   "dependencies": {
     "@cyntler/react-doc-viewer": "^1.17.1",

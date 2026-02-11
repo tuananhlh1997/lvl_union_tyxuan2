@@ -70,6 +70,7 @@ import {
   AppWindow,
   Shield,
   History,
+  Server,
 } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import { componentMap } from '@/modules/home/componentMap'
@@ -188,6 +189,8 @@ export default function Sidebar() {
     'HT-CT': <AppWindow className="w-4 h-4" />,
     'HT-PQ': <Shield className="w-4 h-4" />,
     'HT-LOG': <History className="w-4 h-4" />,
+    // Báo cáo
+    'BC-TKTS-TCCND6T': <Users className="w-4 h-4" />,
   }), [])
 
   const getMenuIcon = useCallback((menuId: string) => {
@@ -251,6 +254,26 @@ export default function Sidebar() {
     useSplitPanelStore.getState().clearAll()
     clearAllPageSessionStorage()
     navigate(newSystemType === 'CD' ? '/CD' : '/home')
+  }
+
+  const handleShowServerInfo = async () => {
+    try {
+      const response = await fetch('/api/server-info')
+      const data = await response.json()
+      if (data.success) {
+        toast({
+          title: '🖥️ Thông tin Server',
+          description: `Backend: ${data.data.backendUrl} | Env: ${data.data.environment} | Port: ${data.data.serverPort}`,
+          duration: 10000,
+        })
+      }
+    } catch (error) {
+      toast({
+        title: 'Lỗi',
+        description: 'Không thể lấy thông tin server',
+        variant: 'destructive',
+      })
+    }
   }
 
   const systemMenuItems = useMemo(() => {
@@ -712,6 +735,16 @@ export default function Sidebar() {
                         : 'hover:bg-blue-50 hover:text-blue-600'}`}
                     >
                       <span>Quản lý Phiên bản</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator className="my-0.5 bg-gray-200" />
+                    <DropdownMenuItem
+                      onSelect={handleShowServerInfo}
+                      className={`cursor-pointer flex items-center gap-2 px-2.5 py-1.5 text-[13px] font-medium rounded-md transition-colors duration-150 ${isCDRoute
+                        ? 'hover:bg-red-50 hover:text-red-600'
+                        : 'hover:bg-blue-50 hover:text-blue-600'}`}
+                    >
+                      <Server size={13} />
+                      <span>Thông tin Server</span>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator className="my-0.5 bg-gray-200" />
                   </>

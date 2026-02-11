@@ -70,6 +70,20 @@ export interface ExcelExportOptions {
   useBorders?: boolean
 }
 
+export interface ExcelSheetConfig {
+  sheetName: string
+  data: any[]
+  columns: ExcelColumnConfig[]
+  options?: ExcelExportOptions
+}
+
+export interface ExcelTableConfig {
+  title?: string
+  data: any[]
+  columns: ExcelColumnConfig[]
+  options?: ExcelExportOptions
+}
+
 // ============== DEFAULT OPTIONS ==============
 
 const defaultHeaderStyle: ExcelHeaderStyle = {
@@ -162,6 +176,167 @@ const calculateColumnWidth = (data: any[], field: string, headerText: string, mi
   return width
 }
 
+// ============== SHEET BUILDER LOGIC ==============
+
+/**
+ * Adds a table to a worksheet at specific starting row
+ * Returns the next available row index
+ */
+const addTableToSheet = (
+  worksheet: any,
+  tableConfig: ExcelTableConfig,
+  globalOptions: ExcelExportOptions,
+  startRow: number
+): number => {
+  let currentRow = startRow;
+  const { title, data, columns, options: tableOptions } = tableConfig;
+  const opts = { ...defaultOptions, ...globalOptions, ...tableOptions }; // Merge options
+  const headerStyle = { ...defaultHeaderStyle, ...opts.headerStyle };
+  const cellStyle = { ...defaultCellStyle, ...opts.cellStyle };
+
+  // 1. Add Title Row (if present)
+  if (title) {
+    const titleRow = worksheet.getRow(currentRow);
+    // Explicitly set value for the first cell in merge range
+    titleRow.getCell(1).value = title;
+
+    // Merge cells across all columns
+    if (columns.length > 1) {
+      worksheet.mergeCells(currentRow, 1, currentRow, columns.length);
+    }
+
+    // Style Title
+    titleRow.getCell(1).font = { bold: true, size: 14, color: { argb: 'FF333333' } };
+    titleRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+    titleRow.height = 30; // Custom height for title
+
+    currentRow++;
+  }
+
+  // 2. Build Header Row
+  const headerTexts: string[] = columns.map(col => {
+    const header = col.headerName || col.field || '';
+    return col.headerNameSecondary
+      ? `${header}\n${col.headerNameSecondary}`
+      : header;
+  });
+
+  const headerRow = worksheet.getRow(currentRow);
+  headerRow.values = headerTexts;
+  headerRow.height = headerStyle.height!;
+
+  headerRow.eachCell((cell: any, colNumber: number) => {
+    if (headerStyle.font) cell.font = headerStyle.font as Font;
+    if (headerStyle.alignment) cell.alignment = headerStyle.alignment as Alignment;
+    if (headerStyle.fill) cell.fill = headerStyle.fill as Fill;
+    if (opts.useBorders) {
+      cell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    }
+  });
+
+  currentRow++;
+
+  // 3. Build Data Rows
+  if (data && data.length > 0) {
+    data.forEach((item, index) => {
+      const rowData: any[] = columns.map(col => {
+        const field = col.field || '';
+        let value = field ? item[field] : undefined;
+
+        if (col.valueFormatter) {
+          return col.valueFormatter(value, item);
+        }
+
+        if (field && isDateField(field, opts.dateFields!)) {
+          return value ? formatDateValue(value, opts.dateFormat!) : opts.emptyValue;
+        }
+
+        if (field && opts.checkmarkFields!.includes(field)) {
+          return value ? '✓' : '';
+        }
+
+        if (value === null || value === undefined) {
+          return opts.emptyValue;
+        }
+
+        return value;
+      });
+
+      const dataRow = worksheet.getRow(currentRow);
+      dataRow.values = rowData;
+
+      // Apply cell styles
+      dataRow.eachCell((cell: any, colNumber: number) => {
+        const colConfig = columns[colNumber - 1];
+
+        if (cellStyle.alignment) cell.alignment = cellStyle.alignment as Alignment;
+        if (cellStyle.font) cell.font = cellStyle.font as Font;
+
+        if (colConfig?.cellStyle) {
+          Object.assign(cell, colConfig.cellStyle);
+        }
+
+        if (opts.alternateRowColor && index % 2 === 1) {
+          cell.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: opts.alternateRowColor.replace('#', 'FF') }
+          };
+        }
+
+        if (opts.useBorders) {
+          cell.border = {
+            top: { style: 'thin' },
+            left: { style: 'thin' },
+            bottom: { style: 'thin' },
+            right: { style: 'thin' }
+          };
+        }
+      });
+
+      currentRow++;
+    });
+  } else {
+    // Optional: Add "No Data" row?
+  }
+
+  return currentRow;
+};
+
+// Reused by single sheet export (backwards compat)
+const buildSheet = (workbook: Workbook, sheetConfig: ExcelSheetConfig, globalOptions: ExcelExportOptions) => {
+  const worksheet = workbook.addWorksheet(sheetConfig.sheetName || globalOptions.sheetName || 'Sheet1');
+  addTableToSheet(worksheet, {
+    data: sheetConfig.data,
+    columns: sheetConfig.columns,
+    options: sheetConfig.options
+  }, globalOptions, 1);
+
+  // Set Column Widths (Global for sheet) based on first table
+  // This logic is simplified; for multi-table it might need improvement
+  const { columns, data, options } = sheetConfig;
+  const opts = { ...defaultOptions, ...globalOptions, ...options };
+
+  worksheet.columns = columns.map((col) => {
+    if (opts.autoFitColumns) {
+      const header = col.headerName || col.field || '';
+      return {
+        width: calculateColumnWidth(data, col.field || '', header, opts.minColumnWidth!, opts.maxColumnWidth!)
+      };
+    }
+    return { width: (col.width || 100) / 7 };
+  });
+
+  if (opts.freezeHeader) {
+    worksheet.views = [{ state: 'frozen', xSplit: 0, ySplit: 1 }];
+  }
+}
+
 // ============== MAIN EXPORT FUNCTION ==============
 
 export const exportToExcel = async (
@@ -171,129 +346,76 @@ export const exportToExcel = async (
   options: ExcelExportOptions = {}
 ): Promise<ArrayBuffer> => {
   try {
-    // Merge with default options
-    const opts = { ...defaultOptions, ...options }
-    const headerStyle = { ...defaultHeaderStyle, ...opts.headerStyle }
-    const cellStyle = { ...defaultCellStyle, ...opts.cellStyle }
-
     const workbook = new Workbook()
-    const worksheet = workbook.addWorksheet(opts.sheetName!)
-
-    // ===== Build Header Row =====
-    const headerRow: string[] = columns.map(col => {
-      const header = col.headerName || col.field || ''
-      return col.headerNameSecondary
-        ? `${header}\n${col.headerNameSecondary}`
-        : header
-    })
-
-    const row1 = worksheet.addRow(headerRow)
-    row1.height = headerStyle.height!
-
-    row1.eachCell((cell) => {
-      if (headerStyle.font) cell.font = headerStyle.font as Font
-      if (headerStyle.alignment) cell.alignment = headerStyle.alignment as Alignment
-      if (headerStyle.fill) cell.fill = headerStyle.fill as Fill
-      if (opts.useBorders) {
-        cell.border = {
-          top: { style: 'thin' },
-          left: { style: 'thin' },
-          bottom: { style: 'thin' },
-          right: { style: 'thin' }
-        }
-      }
-    })
-
-    // ===== Build Data Rows =====
-    data.forEach((item, rowIndex) => {
-      const rowData: any[] = columns.map(col => {
-        const field = col.field || ''
-        let value = field ? item[field] : undefined
-
-        // Use custom valueFormatter if provided
-        if (col.valueFormatter) {
-          return col.valueFormatter(value, item)
-        }
-
-        // Handle date fields
-        if (field && isDateField(field, opts.dateFields!)) {
-          return value ? formatDateValue(value, opts.dateFormat!) : opts.emptyValue
-        }
-
-        // Handle checkmark fields
-        if (field && opts.checkmarkFields!.includes(field)) {
-          return value ? '✓' : ''
-        }
-
-        // Handle null/undefined
-        if (value === null || value === undefined) {
-          return opts.emptyValue
-        }
-
-        return value
-      })
-
-      const dataRow = worksheet.addRow(rowData)
-
-      // Apply cell styles
-      dataRow.eachCell((cell, colNumber) => {
-        const colConfig = columns[colNumber - 1]
-
-        if (cellStyle.alignment) cell.alignment = cellStyle.alignment as Alignment
-        if (cellStyle.font) cell.font = cellStyle.font as Font
-
-        if (colConfig?.cellStyle) {
-          Object.assign(cell, colConfig.cellStyle)
-        }
-
-        if (opts.alternateRowColor && rowIndex % 2 === 1) {
-          cell.fill = {
-            type: 'pattern',
-            pattern: 'solid',
-            fgColor: { argb: opts.alternateRowColor.replace('#', 'FF') }
-          }
-        }
-
-        if (opts.useBorders) {
-          cell.border = {
-            top: { style: 'thin' },
-            left: { style: 'thin' },
-            bottom: { style: 'thin' },
-            right: { style: 'thin' }
-          }
-        }
-      })
-    })
-
-    // ===== Set Column Widths =====
-    worksheet.columns = columns.map((col) => {
-      if (opts.autoFitColumns) {
-        const header = col.headerName || col.field || ''
-        const headerText = col.headerNameSecondary
-          ? `${header} ${col.headerNameSecondary}`
-          : header
-        return {
-          width: calculateColumnWidth(data, col.field || '', headerText, opts.minColumnWidth!, opts.maxColumnWidth!)
-        }
-      }
-      return { width: (col.width || 100) / 7 }
-    })
-
-    // ===== Freeze Panes =====
-    if (opts.freezeHeader || opts.freezeColumns! > 0) {
-      worksheet.views = [{
-        state: 'frozen',
-        xSplit: opts.freezeColumns || 0,
-        ySplit: opts.freezeHeader ? 1 : 0
-      }]
-    }
-
-    // ===== Generate Buffer =====
+    buildSheet(workbook, { sheetName: options.sheetName || 'Sheet1', data, columns, options }, options)
     const buffer = await workbook.xlsx.writeBuffer()
     return buffer as ArrayBuffer
-
   } catch (error: any) {
     throw new Error(`Excel export failed: ${error.message}`)
+  }
+}
+
+export const exportMultipleSheetsToExcel = async (
+  sheets: ExcelSheetConfig[],
+  fileName: string,
+  globalOptions: ExcelExportOptions = {}
+): Promise<ArrayBuffer> => {
+  try {
+    const workbook = new Workbook()
+    sheets.forEach(sheetConfig => {
+      buildSheet(workbook, sheetConfig, globalOptions)
+    })
+    const buffer = await workbook.xlsx.writeBuffer()
+    return buffer as ArrayBuffer
+  } catch (error: any) {
+    throw new Error(`Multi-sheet Excel export failed: ${error.message}`)
+  }
+}
+
+export const exportTablesToSingleSheet = async (
+  tables: ExcelTableConfig[],
+  fileName: string,
+  globalOptions: ExcelExportOptions = {}
+): Promise<ArrayBuffer> => {
+  try {
+    const workbook = new Workbook();
+    const sheetName = globalOptions.sheetName || 'Sheet1';
+    const worksheet = workbook.addWorksheet(sheetName);
+
+    let currentRow = 1;
+
+    // Ensure column widths are set based on the table with MOST columns or specific config?
+    // Excel columns are global.
+    // We will accumulate constraints or just take the union of columns if possible?
+    // Limitation: If tables have different column counts, width setting is tricky.
+    // We will set widths based on the LAST table (often the most detailed one) or the one with max columns.
+    // For now, let's find the table with max columns.
+    const maxColsTable = tables.reduce((prev, current) => (current.columns.length > prev.columns.length) ? current : prev, tables[0]);
+
+    tables.forEach((table, index) => {
+      currentRow = addTableToSheet(worksheet, table, globalOptions, currentRow);
+      currentRow += 2; // Add spacing between tables
+    });
+
+    // Optimize column widths based on the 'maxColsTable' or aggregate?
+    // We'll use maxColsTable for now.
+    const opts = { ...defaultOptions, ...globalOptions };
+
+    if (maxColsTable) {
+      worksheet.columns = maxColsTable.columns.map(col => {
+        // Width calculation logic...
+        const header = col.headerName || col.field || '';
+        // We should ideally check ALL tables for data width in this column index... expensive.
+        // Falling back to fixed width or auto fit on max table.
+        return { width: (col.width || 100) / 7 };
+      });
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    return buffer as ArrayBuffer;
+
+  } catch (error: any) {
+    throw new Error(`Multi-table export failed: ${error.message}`);
   }
 }
 

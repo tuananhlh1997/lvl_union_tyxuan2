@@ -29,7 +29,7 @@ export default function SplitPanel({ children }: SplitPanelProps) {
         const nextIndex = e.key === 'ArrowLeft'
           ? (currentIndex - 1 + firstPanel.items.length) % firstPanel.items.length
           : (currentIndex + 1) % firstPanel.items.length
-        
+
         const nextItem = firstPanel.items[nextIndex]
         setActiveItem(firstPanel.id, nextItem.id)
         navigate(nextItem.path)
@@ -50,7 +50,7 @@ export default function SplitPanel({ children }: SplitPanelProps) {
   }
 
   const activePanels = panels.filter(p => p.items.length > 0)
-  
+
   // Navigate to home when all tabs are closed
   useEffect(() => {
     if (activePanels.length === 0) {
@@ -72,7 +72,7 @@ export default function SplitPanel({ children }: SplitPanelProps) {
             {panel.items.map(item => {
               const Component = componentMap[item.component]
               const isActive = panel.activeItemId === item.id
-              
+
               return (
                 <div
                   key={item.id}

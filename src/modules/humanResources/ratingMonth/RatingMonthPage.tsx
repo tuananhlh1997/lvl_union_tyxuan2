@@ -9,7 +9,7 @@ import { useRatings } from '@/modules/category/rating/hooks'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 import { useSessionStorage } from '@/shared/useSessionStorage'
 import { Combobox } from '@/components/ui/combobox'
-import { DatePicker } from '@/components/ui/date_picker'
+import { MonthPicker } from '@/components/ui/month_picker'
 import type { RatingPerson } from './api'
 import { exportToExcel } from '@/shared/utils/excelExport'
 import { useExcelConfigStore } from '@/shared/utils/excelConfigStore'
@@ -38,7 +38,7 @@ const getCurrentMonth = () => {
   const now = new Date()
   const year = now.getFullYear()
   const month = String(now.getMonth() + 1).padStart(2, '0')
-  return `${year}-${month}-01`
+  return `${year}-${month}`
 }
 
 export default function RatingMonthPage() {
@@ -64,7 +64,7 @@ export default function RatingMonthPage() {
   const { data: ratingData = [], isLoading: dataLoading } = useMonthlyRatingData(
     selectedType === 'donvi',
     selectedValue,
-    selectedDate ? `${selectedDate.substring(0, 7)}-01` : '',
+    selectedDate ? `${selectedDate}-01` : '',
     loadData
   )
 
@@ -86,7 +86,7 @@ export default function RatingMonthPage() {
   }
 
   const handleRatingAll = async () => {
-    const dateStr = selectedDate.replace(/-/g, '/')
+    const dateStr = `${selectedDate.replace(/-/g, '/')}/01`
     let successCount = 0
     for (const person of ratingData) {
       try {
@@ -101,7 +101,7 @@ export default function RatingMonthPage() {
   }
 
   const handleSaveChanges = async () => {
-    const dateStr = selectedDate.replace(/-/g, '/')
+    const dateStr = `${selectedDate.replace(/-/g, '/')}/01`
     let successCount = 0
     for (const [personId, ratingValue] of Object.entries(pendingChanges)) {
       try {
@@ -123,7 +123,7 @@ export default function RatingMonthPage() {
   const handleRatingSelected = async () => {
     const selectedNodes = gridApiRef.current?.getSelectedNodes() || []
     const selectedData = selectedNodes.map((node: any) => node.data)
-    const dateStr = selectedDate.replace(/-/g, '/')
+    const dateStr = `${selectedDate.replace(/-/g, '/')}/01`
     let successCount = 0
     for (const person of selectedData) {
       try {
@@ -340,8 +340,8 @@ export default function RatingMonthPage() {
 
       {/* Loading Overlay */}
       {(dataLoading || isExporting) && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
+        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
             <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
             <span className="text-sm font-medium text-gray-700">
               {isExporting ? 'Đang xuất Excel...' : 'Đang tải dữ liệu...'}
@@ -350,7 +350,7 @@ export default function RatingMonthPage() {
         </div>
       )}
 
-      <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
+      <div className="flex flex-col h-full bg-white p-2 relative">
         {/* Toolbar */}
         <div className="flex justify-between items-center mb-1 pb-1 gap-2">
           <div className="flex gap-1.5 items-center">
@@ -365,13 +365,13 @@ export default function RatingMonthPage() {
               disabled={ratingData.length === 0}
             />
             <div className="w-28">
-              <Combobox options={typeOptions} value={selectedType} onValueChange={(value) => { setSelectedType(value); setSelectedValue(''); setLoadData(false) }} placeholder="Loại" compact />
+              <Combobox options={typeOptions} value={selectedType} onValueChange={(value) => { setSelectedType(value); setSelectedValue(''); setLoadData(false) }} placeholder="Loại" compact className="h-8 text-xs" />
             </div>
             <div className="w-72">
-              <Combobox options={options} value={selectedValue} onValueChange={(value) => { setSelectedValue(value); setLoadData(false) }} placeholder="Chọn đơn vị/xưởng..." compact />
+              <Combobox options={options} value={selectedValue} onValueChange={(value) => { setSelectedValue(value); setLoadData(false) }} placeholder="Chọn đơn vị/xưởng..." compact className="h-8 text-xs" />
             </div>
             <div className="w-36">
-              <DatePicker value={selectedDate} onValueChange={(value) => { setSelectedDate(value); setLoadData(false) }} placeholder="DD-MM-YYYY" />
+              <MonthPicker value={selectedDate} onValueChange={(value) => { setSelectedDate(value); setLoadData(false) }} placeholder="Chọn tháng..." className="h-8 text-xs" />
             </div>
             <Button onClick={handleLoadData} size="sm" className="!px-2 !py-1 !h-8 !text-xs !bg-blue-600 hover:!bg-blue-700 !text-white" disabled={!canView || dataLoading}>
               <Search className="h-3.5 w-3.5 mr-1" />

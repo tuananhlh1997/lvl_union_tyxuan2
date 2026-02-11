@@ -172,7 +172,15 @@ export default function UnionChildWellStudyingTab() {
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full relative p-2">
+      {(isExporting || isLoading) && (
+        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
+            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+            <span className="text-sm font-medium text-gray-700">{isExporting ? t.union.common.exporting : t.union.common.loading}</span>
+          </div>
+        </div>
+      )}
       <style>
         {TABLE_HEADER_STYLE}
         {`
@@ -182,14 +190,7 @@ export default function UnionChildWellStudyingTab() {
           }
         `}
       </style>
-      {isExporting && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
-            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-            <span className="text-sm font-medium text-gray-700">{t.union.common.exporting}</span>
-          </div>
-        </div>
-      )}
+
       <div className="flex justify-between items-center mb-1 pb-1 gap-2">
         <div className="flex gap-1.5 items-center">
           <label className="text-xs font-medium text-gray-700">{t.union.childStudying.labels.year}</label>
@@ -201,6 +202,7 @@ export default function UnionChildWellStudyingTab() {
               placeholder={t.union.childStudying.labels.selectYear}
               compact
               width="w-full"
+              className="h-8"
             />
           </div>
           <Button
@@ -233,37 +235,18 @@ export default function UnionChildWellStudyingTab() {
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.loading}</p>
-          </div>
-        </div>
-      ) : !hasSearched ? (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.pleaseSearchFirst}</p>
-          </div>
-        </div>
-      ) : childList.length > 0 ? (
-        <>
-          <StandardDataTable
-            rowData={childList}
-            columnDefs={columns}
-            paginationPageSize={ITEMS_PER_PAGE}
-            onFilterChanged={(data) => setDisplayedData(data)}
-          />
-          <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
-            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
-              <span className="text-xs font-bold text-gray-700">{t.union.common.total}</span>
-              <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : childList).length.toLocaleString('vi-VN')}</span>
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.noData}</p>
+      <StandardDataTable
+        rowData={childList}
+        columnDefs={columns}
+        paginationPageSize={ITEMS_PER_PAGE}
+        onFilterChanged={(data) => setDisplayedData(data)}
+        emptyMessage={!hasSearched ? t.union.common.pleaseSearchFirst : t.union.common.noData}
+      />
+      {childList.length > 0 && (
+        <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
+          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
+            <span className="text-xs font-bold text-gray-700">{t.union.common.total}</span>
+            <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : childList).length.toLocaleString('vi-VN')}</span>
           </div>
         </div>
       )}

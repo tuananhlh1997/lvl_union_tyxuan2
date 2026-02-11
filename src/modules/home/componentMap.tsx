@@ -49,6 +49,11 @@ const EnrollmentPage = lazy(() => import('@/modules/CONGDOAN/enrollment/Enrollme
 const UnionActivitiesPage = lazy(() => import('@/modules/CONGDOAN/unionActivities/UnionActivitiesPage'))
 const AuditLogPage = lazy(() => import('@/modules/system/auditLog/AuditLogPage'))
 const VersionManagementPage = lazy(() => import('@/modules/system/version/VersionManagementPage'))
+const ChildSupportUnder6Page = lazy(() => import('@/modules/humanResources/datareport/childSupportUnder6/ChildSupportUnder6Page'))
+const CommissionMoneyPage = lazy(() => import('@/modules/humanResources/personnel/commissionMoney/CommissionMoneyPage'))
+const LaborReferralPage = lazy(() => import('@/modules/humanResources/personnel/laborReferral/LaborReferralPage'))
+const DirectIndirectStatisticsPage = lazy(() => import('@/modules/humanResources/datareport/directIndirectStatistics/DirectIndirectStatisticsPage'))
+const SalaryStatisticsPage = lazy(() => import('@/modules/humanResources/personnel/salaryStatisticsCBCNV/SalaryStatisticsPage'))
 
 // Loading component cho Suspense
 const LoadingFallback = () => (
@@ -129,4 +134,11 @@ export const componentMap: Record<string, React.ComponentType> = {
   //Audit Log
   'HT-LOG': withSuspense(AuditLogPage),
   'HT-VERSION': withSuspense(VersionManagementPage),
+  //Báo cáo / Thống kê
+  'BC-TKTS-TCCND6T': withSuspense(ChildSupportUnder6Page),
+  'NS-NS-THH': withSuspense(CommissionMoneyPage),
+  'NS-NS-TKLDGT': withSuspense(LaborReferralPage),
+  'BC-TKTTGT': withSuspense(DirectIndirectStatisticsPage),
+  'NS-NS-TKLCBCNV': withSuspense(SalaryStatisticsPage),
 }
+

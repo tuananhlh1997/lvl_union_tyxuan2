@@ -141,20 +141,28 @@ export default function UnionListTab() {
   })
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full relative p-2">
+      {(isExporting || isLoading) && (
+        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
+            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+            <span className="text-sm font-medium text-gray-700">{isExporting ? t.union.common.exporting : t.union.common.loading}</span>
+          </div>
+        </div>
+      )}
       <div className="flex justify-between items-center mb-1 pb-1 gap-2">
         <div className="flex gap-1.5 items-center">
           <label className="text-xs font-medium text-gray-700">{t.union.common.fromDate}</label>
           <DatePicker
             value={fromDate}
             onValueChange={setFromDate}
-            className="w-40"
+            className="w-36 h-8"
           />
           <label className="text-xs font-medium text-gray-700">{t.union.common.toDate}</label>
           <DatePicker
             value={toDate}
             onValueChange={setToDate}
-            className="w-40"
+            className="w-36 h-8"
           />
           <Button
             onClick={handleSearch}
@@ -176,57 +184,31 @@ export default function UnionListTab() {
         </Button>
       </div>
 
-      {isExporting && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
-            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-            <span className="text-sm font-medium text-gray-700">{t.union.common.exporting}</span>
-          </div>
-        </div>
-      )}
 
-      {isLoading ? (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.loading}</p>
+
+      <StandardDataTable
+        rowData={unionList}
+        columnDefs={columns}
+        paginationPageSize={ITEMS_PER_PAGE}
+        onFilterChanged={(data) => setDisplayedData(data)}
+        onGridReady={(params) => {
+          gridApiRef.current = params.api
+        }}
+        emptyMessage={searchTrigger === 0 ? t.union.common.pleaseSelectDateRange : t.union.common.noData}
+      />
+      {unionList.length > 0 && (
+        <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
+          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
+            <span className="text-xs font-bold text-gray-700">{t.union.list.stats.totalMale}</span>
+            <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : unionList).filter(item => item.male === 'X').length.toLocaleString('vi-VN')}</span>
           </div>
-        </div>
-      ) : searchTrigger === 0 ? (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.pleaseSelectDateRange}</p>
+          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-pink-500">
+            <span className="text-xs font-bold text-gray-700">{t.union.list.stats.totalFemale}</span>
+            <span className="text-sm font-bold text-pink-600">{(displayedData.length > 0 ? displayedData : unionList).filter(item => item.female === 'X').length.toLocaleString('vi-VN')}</span>
           </div>
-        </div>
-      ) : unionList.length > 0 ? (
-        <>
-          <StandardDataTable
-            rowData={unionList}
-            columnDefs={columns}
-            paginationPageSize={ITEMS_PER_PAGE}
-            onFilterChanged={(data) => setDisplayedData(data)}
-            onGridReady={(params) => {
-              gridApiRef.current = params.api
-            }}
-          />
-          <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
-            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
-              <span className="text-xs font-bold text-gray-700">{t.union.list.stats.totalMale}</span>
-              <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : unionList).filter(item => item.male === 'X').length.toLocaleString('vi-VN')}</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-pink-500">
-              <span className="text-xs font-bold text-gray-700">{t.union.list.stats.totalFemale}</span>
-              <span className="text-sm font-bold text-pink-600">{(displayedData.length > 0 ? displayedData : unionList).filter(item => item.female === 'X').length.toLocaleString('vi-VN')}</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-green-500">
-              <span className="text-xs font-bold text-gray-700">{t.union.list.stats.total}</span>
-              <span className="text-sm font-bold text-green-600">{(displayedData.length > 0 ? displayedData : unionList).length.toLocaleString('vi-VN')}</span>
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-          <div className="flex items-center justify-center h-full text-gray-500">
-            <p>{t.union.common.noData}</p>
+          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-green-500">
+            <span className="text-xs font-bold text-gray-700">{t.union.list.stats.total}</span>
+            <span className="text-sm font-bold text-green-600">{(displayedData.length > 0 ? displayedData : unionList).length.toLocaleString('vi-VN')}</span>
           </div>
         </div>
       )}

@@ -154,6 +154,9 @@ axiosInstance.interceptors.request.use(
           // Union - Thống kê (TK)
           '/union/statistical/UnionList': 'TK-DSDV',          // Danh sách đoàn viên
           '/union/statistical/UnionActivities': 'TK-BCHDCD',  // Báo cáo hoạt động công đoàn
+          // Báo cáo (BC)
+          '/Report/DataChildSupportUnder6YearsOld': 'BC-TKTS-TCCND6T',  // Trẻ con dưới 6 tuổi
+          '/Person/Person/ReportSalaryStatisticsCBCNV': 'NS-NS-TKLCBCNV',
         };
 
         let programCode = '';

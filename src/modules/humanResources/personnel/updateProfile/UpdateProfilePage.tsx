@@ -3,7 +3,7 @@ import { useSessionStorage } from '@/shared/useSessionStorage'
 import { type DataPerson, type SearchType, type ExportExcelRequest } from './api'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { Download, Plus, Search } from 'lucide-react'
+import { Download, Plus, Search, Loader2 } from 'lucide-react'
 import type { ColDef } from 'ag-grid-community'
 import { useToast } from '@/components/ui/use-toast'
 import { StandardDataTable, TABLE_HEADER_STYLE, ColumnSelector } from '@/shared/components'
@@ -375,7 +375,17 @@ export default function UpdateProfilePage() {
   return (
     <>
       <style>{TABLE_HEADER_STYLE}</style>
-      <div className="flex flex-col h-full bg-white" style={{ paddingTop: '0rem', paddingBottom: '0rem' }}>
+      <div className="flex flex-col h-full bg-white relative p-2">
+        {(searchMutation.isPending || isLoadingAll || exportMutation.isPending) && (
+          <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
+            <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
+              <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+              <span className="text-sm font-medium text-gray-700">
+                {exportMutation.isPending ? 'Đang xuất Excel...' : 'Đang xử lý...'}
+              </span>
+            </div>
+          </div>
+        )}
         <div className="flex justify-between items-center mb-1 gap-2">
           <div className="flex gap-3 items-center">
             <ColumnSelector
@@ -395,6 +405,7 @@ export default function UpdateProfilePage() {
                 placeholder="Chọn loại"
                 compact
                 width="w-32"
+                className="h-8"
               />
             </div>
             {searchType === 'department' ? (
@@ -407,6 +418,7 @@ export default function UpdateProfilePage() {
                     placeholder="Chọn khu"
                     compact
                     width="w-24"
+                    className="h-8"
                   />
                 </div>
                 <div className="w-96">
@@ -417,6 +429,7 @@ export default function UpdateProfilePage() {
                     placeholder="Chọn đơn vị..."
                     compact
                     width="w-96"
+                    className="h-8"
                   />
                 </div>
               </>
@@ -427,7 +440,7 @@ export default function UpdateProfilePage() {
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                className="px-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64 h-[27px]"
+                className="px-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64 h-8"
               />
             )}
             <div className="flex gap-1">
@@ -462,32 +475,25 @@ export default function UpdateProfilePage() {
           </div>
         </div>
 
-        {searchMutation.isPending || isLoadingAll ? (
-          <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-            <div className="flex items-center justify-center h-full text-gray-500">
-              <p>Đang tải...</p>
-            </div>
-          </div>
-        ) : (
-          <StandardDataTable
-            rowData={filteredData}
-            columnDefs={columns}
-            paginationPageSize={ITEMS_PER_PAGE}
-            enableCellTextSelection={true}
-            ensureDomOrder={true}
-            onGridReady={(params) => { gridApiRef.current = params.api }}
-            getRowId={(params) => params.data.person_ID}
-            getRowStyle={(params) => {
-              if (params.data?.nV_THOIVIEC) {
-                return { color: 'red' }
-              }
-              if (params.data?.khu === 'A') {
-                return { color: 'orange', fontWeight: '500' }
-              }
-              return undefined
-            }}
-          />
-        )}
+        <StandardDataTable
+          rowData={filteredData}
+          columnDefs={columns}
+          paginationPageSize={ITEMS_PER_PAGE}
+          enableCellTextSelection={true}
+          ensureDomOrder={true}
+          onGridReady={(params) => { gridApiRef.current = params.api }}
+          getRowId={(params) => params.data.person_ID}
+          getRowStyle={(params) => {
+            if (params.data?.nV_THOIVIEC) {
+              return { color: 'red' }
+            }
+            if (params.data?.khu === 'A') {
+              return { color: 'orange', fontWeight: '500' }
+            }
+            return undefined
+          }}
+          emptyMessage="Không có dữ liệu"
+        />
       </div>
 
       <AddDataPersonDialog
