@@ -327,6 +327,7 @@ export const StandardDataTable = React.forwardRef<any, StandardDataTableProps<an
           onSelectionChanged={onSelectionChanged}
           domLayout={domLayout}
           onFilterChanged={handleFilterChanged}
+          onGridReady={handleGridReady}
           localeText={agGridLocale}
           animateRows={false}
           suppressAnimationFrame={true}

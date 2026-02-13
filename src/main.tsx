@@ -1,5 +1,9 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { Buffer } from 'buffer'
+
+// Polyfill Buffer for browser environment
+globalThis.Buffer = Buffer
 import App from './app/App'
 import { Toaster } from '@/components/ui/toaster'
 import './index.css'

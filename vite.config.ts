@@ -58,6 +58,12 @@ export default defineConfig(({ mode }) => ({
           return false;
         }
       },
+      // Proxy for Employee Images (bypassing CORS)
+      '/HRIS_PersonPhoto': {
+        target: 'https://192.168.60.13:7777',
+        changeOrigin: true,
+        secure: false,
+      },
       // AUTH SERVER: Trỏ về Production Server (7777)
       '/api/auth-server': {
         target: 'https://192.168.60.13:7777',

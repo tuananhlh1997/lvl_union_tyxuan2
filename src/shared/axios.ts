@@ -157,6 +157,10 @@ axiosInstance.interceptors.request.use(
           // Báo cáo (BC)
           '/Report/DataChildSupportUnder6YearsOld': 'BC-TKTS-TCCND6T',  // Trẻ con dưới 6 tuổi
           '/Person/Person/ReportSalaryStatisticsCBCNV': 'NS-NS-TKLCBCNV',
+          '/Person/RequestMagneticcardId': 'NS-DNLLTT',
+          '/Person/Person/StatReqAddPersonnel/list': 'NS-NS-TKDNPSNS',
+          '/Person/Person/TaxRegistrationBankCard': 'NS-NS-PDKTSTK',
+          '/Person/Person/UpdateTaxBankNumber': 'NS-NS-CNMSTSTK',
         };
 
         let programCode = '';

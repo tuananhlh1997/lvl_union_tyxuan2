@@ -54,6 +54,10 @@ const CommissionMoneyPage = lazy(() => import('@/modules/humanResources/personne
 const LaborReferralPage = lazy(() => import('@/modules/humanResources/personnel/laborReferral/LaborReferralPage'))
 const DirectIndirectStatisticsPage = lazy(() => import('@/modules/humanResources/datareport/directIndirectStatistics/DirectIndirectStatisticsPage'))
 const SalaryStatisticsPage = lazy(() => import('@/modules/humanResources/personnel/salaryStatisticsCBCNV/SalaryStatisticsPage'))
+const MagneticCardRequestPage = lazy(() => import('@/modules/humanResources/magneticCardRequest/MagneticCardRequestPage'))
+const PersonnelRequestStatisticsPage = lazy(() => import('@/modules/humanResources/personnel/personnelRequestStatistics/PersonnelRequestStatisticsPage'))
+const TaxRegistrationBankCardPage = lazy(() => import('@/modules/humanResources/personnel/taxRegistrationBankCard/TaxRegistrationBankCardPage'))
+const UpdateTaxBankNumberPage = lazy(() => import('@/modules/humanResources/personnel/updateTaxBankNumber/UpdateTaxBankNumberPage'))
 
 // Loading component cho Suspense
 const LoadingFallback = () => (
@@ -140,5 +144,9 @@ export const componentMap: Record<string, React.ComponentType> = {
   'NS-NS-TKLDGT': withSuspense(LaborReferralPage),
   'BC-TKTTGT': withSuspense(DirectIndirectStatisticsPage),
   'NS-NS-TKLCBCNV': withSuspense(SalaryStatisticsPage),
+  'NS-DNLLTT': withSuspense(MagneticCardRequestPage),
+  'NS-NS-TKDNPSNS': withSuspense(PersonnelRequestStatisticsPage),
+  'NS-NS-PDKTSTK': withSuspense(TaxRegistrationBankCardPage),
+  'NS-NS-CNMSTSTK': withSuspense(UpdateTaxBankNumberPage),
 }
 
