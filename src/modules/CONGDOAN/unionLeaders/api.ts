@@ -1,23 +1,23 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionLeader {
-  person_Name: string
-  department_Current: string
-  person_ID: string
-  nation_Name: string
+  personName: string
+  departmentCurrent: string
+  personId: string
+  nationName: string
   male: string
   female: string
   birthday: string
-  home_Address: string
-  position_Name: string
-  position_Union: string
-  appoiment_Date: string
+  homeAddress: string
+  positionName: string
+  positionUnion: string
+  appointmentDate: string
   education: string
-  specialize: string
-  political_Level: string
-  date_Come_In: string
-  date_Join_Union: string
-  sdt: string
+  qualification: string
+  politicalLevel: string
+  dateComeIn: string
+  dateJoinUnion: string
+  phoneNumber: string
   remark: string
 }
 

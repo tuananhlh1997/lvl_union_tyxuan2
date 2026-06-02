@@ -7,8 +7,7 @@ export function TitleUpdater() {
   const { t } = useLanguage()
 
   useEffect(() => {
-    const isCD = location.pathname.startsWith('/CD')
-    document.title = isCD ? t.auth.cdPageTitle : t.auth.hrPageTitle
+    document.title = t.auth.cdPageTitle;
   }, [location.pathname, t])
 
   return null

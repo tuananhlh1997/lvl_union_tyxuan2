@@ -1,13 +1,13 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionRelationshipSummary {
-  person_Name: string
-  person_ID: string
-  department_Current: string
-  tenChongVo: string
-  homie_ID: string
-  tenCon: string
-  namSinh: number
+  personName: string
+  personId: string
+  departmentCurrent: string
+  spouseName: string
+  homieId: string
+  childName: string
+  birthYear: number
   remark: string | null
 }
 

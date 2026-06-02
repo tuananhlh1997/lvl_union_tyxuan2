@@ -1,15 +1,15 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionMidAutumnSupport {
-  person_Name: string
-  person_ID: string
-  department_Current: string
-  tenChongVo: string
-  homie_ID: string
-  tenCon: string
-  namsinh: number
+  personName: string
+  personId: string
+  departmentCurrent: string
+  spouseName: string
+  homieId: string
+  childName: string
+  birthYear: number
   money: number | null
-  relationship_STT: number
+  relationshipStt: number
 }
 
 export const getUnionMidAutumnSupportApi = (year?: string) => {
@@ -23,16 +23,14 @@ export const exportUnionMidAutumnSupportExcelApi = (data: UnionMidAutumnSupport[
   })
 }
 
-export const createUnionMidAutumnSupportApi = (payload: { personSerialKey: string; relationshipSTT: number; year: number; money: number }) => {
+export const createUnionMidAutumnSupportApi = (payload: { personSerialKey: string; relationshipStt: number; year: number; money: number }) => {
   return axiosInstance.post('/union/function/UnionMidAutumnSupport', payload)
 }
 
-
-
-export const deleteUnionMidAutumnSupportApi = (personSerialKey: string, relationshipSTT: number, year: number) => {
-  return axiosInstance.delete(`/union/function/UnionMidAutumnSupport/${personSerialKey}/${relationshipSTT}/${year}`)
+export const deleteUnionMidAutumnSupportApi = (personSerialKey: string, relationshipStt: number, year: number) => {
+  return axiosInstance.delete(`/union/function/UnionMidAutumnSupport/${personSerialKey}/${relationshipStt}/${year}`)
 }
 
 export const getChildInfoApi = (personSerialKey: string) => {
-  return axiosInstance.get<{ success: boolean; data: Array<{ relationship_STT: number; relationship_Name: string }> }>(`/union/function/UnionMidAutumnSupport/child-info/${personSerialKey}`)
+  return axiosInstance.get<{ success: boolean; data: Array<{ relationshipStt: number; relationshipName: string }> }>(`/union/function/UnionMidAutumnSupport/child-info/${personSerialKey}`)
 }

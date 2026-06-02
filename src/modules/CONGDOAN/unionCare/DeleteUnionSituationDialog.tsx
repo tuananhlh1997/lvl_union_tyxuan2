@@ -17,7 +17,7 @@ export default function DeleteUnionSituationDialog({ open, onOpenChange, onSucce
   const deleteMutation = useMutation({
     mutationFn: async () => {
       if (!data) return
-      return deleteUnionSituationApi(data.person_ID, data.month_Year)
+      return deleteUnionSituationApi(data.personId, data.monthYear)
     },
     onSuccess: () => {
       toast({
@@ -49,7 +49,7 @@ export default function DeleteUnionSituationDialog({ open, onOpenChange, onSucce
           <h3 className="text-sm font-semibold text-gray-800 mb-1">{t.union.dialog.deleteTitle}</h3>
           <p className="text-xs text-gray-500">{t.union.dialog.deleteConfirm}</p>
           <p className="text-sm font-medium text-red-600 mt-2">
-            "{data ? `${data.person_ID} - ${data.person_Name} (${data.month_Year})` : ''}"
+            "{data ? `${data.personId} - ${data.personName} (${data.monthYear})` : ''}"
           </p>
         </div>
 

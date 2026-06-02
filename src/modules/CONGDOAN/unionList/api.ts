@@ -1,24 +1,24 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionMember {
-  person_Name: string
-  department_Current: string
-  person_ID: string
-  decided_Number: string
-  nation_Name: string
+  personName: string
+  departmentCurrent: string
+  personId: string
+  decidedNumber: string
+  nationName: string
   male: string
   female: string
   birthday: string
-  position_Party: string | null
-  position_Name: string
-  position_Union: string
-  education_Name: string
-  qualification_Name: string
-  political_Level: string
-  date_Come_In: string
-  signed_Contract_Date: string
-  date_Join_Union: string
-  ghichu: string | null
+  partyPosition: string | null
+  positionName: string
+  positionUnion: string
+  educationName: string
+  qualificationName: string
+  politicalLevel: string
+  dateComeIn: string
+  signedContractDate: string
+  dateJoinUnion: string
+  remark: string | null
 }
 
 export const getUnionListApi = (fromDate: string, toDate: string) => {

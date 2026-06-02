@@ -1,13 +1,13 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionRelationship {
-  relationship_Name: string
-  person_Relationship_Name: string
+  relationshipName: string
+  personRelationshipName: string
   birthDay: string
-  is_Year_Of_Birth: boolean
-  is_Work: boolean
-  homie_ID: string
-  relationship_STT: number
+  isYearOfBirth: boolean
+  isWork: boolean
+  homieId: string
+  relationshipSTT: number
 }
 
 export const getUnionRelationshipApi = (personSerialKey: string) => {
@@ -15,8 +15,8 @@ export const getUnionRelationshipApi = (personSerialKey: string) => {
 }
 
 export interface PersonRelationshipType {
-  person_Relationship_ID: string
-  person_Relationship_Name: string
+  personRelationshipId: string
+  personRelationshipName: string
 }
 
 export const getPersonRelationshipTypesApi = () => {

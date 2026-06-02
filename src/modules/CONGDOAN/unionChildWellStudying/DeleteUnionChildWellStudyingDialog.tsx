@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { deleteUnionChildWellStudyingApi, type UnionChildWellStudying } from './api'
-import { toast } from '@/components/ui/use-toast'
-import { Button } from '@/components/ui/button'
+import { Modal, Button, App } from 'antd'
 import { useLanguage } from '@/shared/i18n/useLanguage'
 
 interface Props {
@@ -13,61 +12,56 @@ interface Props {
 
 export default function DeleteUnionChildWellStudyingDialog({ open, onOpenChange, onSuccess, data }: Props) {
   const { t } = useLanguage()
+  const { message } = App.useApp()
+
   const mutation = useMutation({
     mutationFn: async () => {
       if (!data) return
       await deleteUnionChildWellStudyingApi({
-        person_Serial_Key: data.person_ID,
-        relationship_STT: data.relationship_STT,
+        personSerialKey: data.personId,
+        relationshipStt: data.relationshipStt,
         year: new Date().getFullYear().toString(),
       })
     },
     onSuccess: () => {
-      toast({
-        title: t.union.common.success,
-        description: t.union.childStudying.dialog.successDelete,
-        variant: 'success',
-      })
+      message.success(t.union.childStudying.dialog.successDelete)
       onOpenChange(false)
       onSuccess()
     },
-    onError: () => {
-      toast({
-        title: t.union.common.error,
-        description: t.union.childStudying.dialog.failDelete,
-        variant: 'destructive',
-      })
+    onError: (error: any) => {
+      message.error(error?.response?.data?.messageVi || t.union.childStudying.dialog.failDelete)
     },
   })
 
-  if (!open || !data) return null
-
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-4 w-80 shadow-lg">
-        <h2 className="text-sm font-bold mb-3">{t.union.common.confirmDelete}</h2>
-        <p className="text-xs text-gray-600 mb-4">
-          {t.union.childStudying.dialog.deleteConfirm.replace('{name}', data.tenCon)}
+    <Modal
+      title={<span className="text-[15px] font-bold text-gray-800">{t.union.common.confirmDelete}</span>}
+      open={open}
+      onCancel={() => onOpenChange(false)}
+      footer={[
+        <Button key="cancel" onClick={() => onOpenChange(false)} disabled={mutation.isPending}>
+          {t.union.childStudying.buttons.cancel}
+        </Button>,
+        <Button
+          key="delete"
+          danger
+          type="primary"
+          onClick={() => mutation.mutate()}
+          loading={mutation.isPending}
+          className="bg-red-600 border-red-600"
+        >
+          {t.union.childStudying.buttons.delete}
+        </Button>,
+      ]}
+      width={400}
+      centered
+      destroyOnClose
+    >
+      <div className="py-2">
+        <p className="text-[13px] text-gray-600 m-0 leading-relaxed">
+          {t.union.childStudying.dialog.deleteConfirm.replace('{name}', data?.childName || '')}
         </p>
-        <div className="flex gap-2 justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={mutation.isPending}
-          >
-            {t.union.childStudying.buttons.cancel}
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => mutation.mutate()}
-            disabled={mutation.isPending}
-            className="!bg-red-600 hover:!bg-red-700"
-          >
-            {mutation.isPending ? t.union.childStudying.buttons.deleting : t.union.childStudying.buttons.delete}
-          </Button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }

@@ -21,7 +21,7 @@ export default function DeleteUserDialog({ open, onOpenChange, onSuccess, data }
   const handleDelete = async () => {
     if (!data) return
     try {
-      await deleteMutation.mutateAsync(data.user_ID)
+      await deleteMutation.mutateAsync(data.userId)
       toast({
         title: t.user.success,
         description: t.user.deleteSuccess,

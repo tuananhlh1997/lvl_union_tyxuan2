@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { type UpdateUserData, type User } from './api'
+import { type UpdateUserRequest, type User } from './api'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { useLanguage } from '@/shared/i18n/useLanguage'
@@ -25,10 +25,10 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
   const { data: roles = [] } = useRoles()
   const updateMutation = useUpdateUser()
   const [isDark, setIsDark] = useState(false)
-  const [formData, setFormData] = useState<UpdateUserData>({
+  const [formData, setFormData] = useState<UpdateUserRequest>({
     fullName: '',
-    is_Admin: false,
-    create_User: '',
+    isAdmin: false,
+    createUser: '',
     roles: '',
   })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -53,8 +53,8 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
     if (open && user) {
       setFormData({
         fullName: user.fullName,
-        is_Admin: user.is_Admin,
-        create_User: '',
+        isAdmin: user.isAdmin,
+        createUser: '',
         roles: user.roles || '',
       })
       setFieldErrors({})
@@ -73,7 +73,7 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
     if (!validateForm()) return
     try {
       const res = await updateMutation.mutateAsync({
-        user_ID: user!.user_ID,
+        userId: user!.userId,
         data: formData,
       })
       toast({
@@ -106,7 +106,7 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
             <input
               type="text"
               disabled
-              value={user?.user_ID || ''}
+              value={user?.userId || ''}
               className={`w-full px-2 py-1.5 border rounded text-xs ${isDark ? 'bg-gray-600 border-gray-600 text-gray-400' : 'bg-gray-100 border-gray-300 text-gray-500'}`}
             />
           </div>
@@ -131,7 +131,7 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
           <div>
             <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.roles')}</label>
             <Combobox
-              options={roles.map((role) => ({ value: role.role_ID, label: role.role_Name }))}
+              options={roles.map((role) => ({ value: role.roleId, label: role.roleName }))}
               value={formData.roles}
               onValueChange={(value) => setFormData({ ...formData, roles: value })}
               placeholder={getTranslation('user.roles')}
@@ -142,8 +142,8 @@ export default function EditUserDialog({ open, user, onOpenChange }: EditUserDia
             <input
               type="checkbox"
               id="is_admin"
-              checked={formData.is_Admin}
-              onChange={(e) => setFormData({ ...formData, is_Admin: e.target.checked })}
+              checked={formData.isAdmin}
+              onChange={(e) => setFormData({ ...formData, isAdmin: e.target.checked })}
               className={`w-4 h-4 rounded ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-300'} border`}
             />
             <label htmlFor="is_admin" className={`text-xs font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>

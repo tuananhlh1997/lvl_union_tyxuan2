@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Dialog, DialogContent, VisuallyHidden, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { type WebMenu, type UpdateMenuData } from './api'
+import { type WebMenu, type UpdateMenuRequest } from './api'
 import { useToast } from '@/components/ui/use-toast'
 import { useUpdateMenu } from './hooks'
 import { useLanguage } from '@/shared/i18n/useLanguage'
@@ -20,16 +20,16 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
   const { toast } = useToast()
   const { t } = useLanguage()
   const updateMenuMutation = useUpdateMenu()
-  const [formData, setFormData] = useState<UpdateMenuData & { menu_Level: number }>({
-    menu_Name: '',
-    menu_Name_EN: '',
-    parent_ID: null,
+  const [formData, setFormData] = useState<UpdateMenuRequest & { menuLevel: number }>({
+    menuName: '',
+    menuNameEn: '',
+    parentId: null,
     path: null,
     icon: '',
-    menu_Level: 1,
-    sort_Order: 0,
+    menuLevel: 1,
+    sortOrder: 0,
     software: 'HR',
-    is_Active: true,
+    isActive: true,
   })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [showParentSelect, setShowParentSelect] = useState(false)
@@ -37,15 +37,15 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
   useEffect(() => {
     if (menu && open) {
       setFormData({
-        menu_Name: menu.menu_Name,
-        menu_Name_EN: menu.menu_Name_EN,
-        parent_ID: menu.parent_ID,
+        menuName: menu.menuName,
+        menuNameEn: menu.menuNameEn,
+        parentId: menu.parentId,
         path: menu.path,
         icon: menu.icon,
-        menu_Level: menu.menu_Level,
-        sort_Order: menu.sort_Order,
+        menuLevel: menu.menuLevel,
+        sortOrder: menu.sortOrder,
         software: menu.software,
-        is_Active: menu.is_Active,
+        isActive: menu.isActive,
       })
       setFieldErrors({})
       setShowParentSelect(false)
@@ -54,16 +54,16 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.menu_Name.trim()) errors.menu_Name = t.program.nameRequired
-    if (!formData.menu_Name_EN.trim()) errors.menu_Name_EN = 'Tên tiếng Anh không được bỏ trống'
+    if (!formData.menuName.trim()) errors.menuName = t.program.nameRequired
+    if (!formData.menuNameEn.trim()) errors.menuNameEn = 'Tên tiếng Anh không được bỏ trống'
 
     // Validate parent - prevent selecting self or children as parent (basic check)
-    if (formData.parent_ID && menu?.menu_ID === formData.parent_ID) {
-      errors.parent_ID = 'Không thể chọn chính mình làm cha'
+    if (formData.parentId && menu?.menuId === formData.parentId) {
+      errors.parentId = 'Không thể chọn chính mình làm cha'
     }
 
-    if (!formData.parent_ID && formData.menu_Level > 1) {
-      errors.parent_ID = 'Vui lòng chọn chương trình cha'
+    if (!formData.parentId && formData.menuLevel > 1) {
+      errors.parentId = 'Vui lòng chọn chương trình cha'
     }
 
     setFieldErrors(errors)
@@ -75,7 +75,7 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
 
     try {
       const res = await updateMenuMutation.mutateAsync({
-        menuId: menu.menu_ID,
+        menuId: menu.menuId,
         data: formData,
       })
       toast({
@@ -100,9 +100,9 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
   // 2. Same software
   // 3. Prevent selecting self (handled partially in validation, but good to filter out)
   const parentMenus = menus.filter(m =>
-    m.menu_Level === formData.menu_Level - 1 &&
+    m.menuLevel === formData.menuLevel - 1 &&
     m.software === formData.software &&
-    m.menu_ID !== menu?.menu_ID
+    m.menuId !== menu?.menuId
   )
 
   return (
@@ -132,7 +132,7 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
               </label>
               <input
                 type="text"
-                value={menu?.menu_ID || ''}
+                value={menu?.menuId || ''}
                 disabled
                 className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded bg-gray-100 text-gray-500 cursor-not-allowed"
               />
@@ -143,7 +143,7 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
               </label>
               <input
                 type="text"
-                value={`Cấp ${formData.menu_Level}`}
+                value={`Cấp ${formData.menuLevel}`}
                 disabled
                 className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded bg-gray-100 text-gray-500 cursor-not-allowed"
               />
@@ -157,17 +157,17 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
             </label>
             <input
               type="text"
-              value={formData.menu_Name}
+              value={formData.menuName}
               onChange={(e) => {
-                setFormData({ ...formData, menu_Name: e.target.value })
-                if (fieldErrors.menu_Name) setFieldErrors({ ...fieldErrors, menu_Name: '' })
+                setFormData({ ...formData, menuName: e.target.value })
+                if (fieldErrors.menuName) setFieldErrors({ ...fieldErrors, menuName: '' })
               }}
-              className={`w-full px-2.5 py-1.5 text-sm border rounded transition-colors focus:outline-none focus:ring-1 ${fieldErrors.menu_Name
+              className={`w-full px-2.5 py-1.5 text-sm border rounded transition-colors focus:outline-none focus:ring-1 ${fieldErrors.menuName
                 ? 'border-red-300 focus:ring-red-200 bg-red-50'
                 : 'border-gray-300 focus:ring-blue-300 focus:border-blue-400'
                 }`}
             />
-            {fieldErrors.menu_Name && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.menu_Name}</p>}
+            {fieldErrors.menuName && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.menuName}</p>}
           </div>
 
           {/* Row 3: English Name */}
@@ -177,17 +177,17 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
             </label>
             <input
               type="text"
-              value={formData.menu_Name_EN}
+              value={formData.menuNameEn}
               onChange={(e) => {
-                setFormData({ ...formData, menu_Name_EN: e.target.value })
-                if (fieldErrors.menu_Name_EN) setFieldErrors({ ...fieldErrors, menu_Name_EN: '' })
+                setFormData({ ...formData, menuNameEn: e.target.value })
+                if (fieldErrors.menuNameEn) setFieldErrors({ ...fieldErrors, menuNameEn: '' })
               }}
-              className={`w-full px-2.5 py-1.5 text-sm border rounded transition-colors focus:outline-none focus:ring-1 ${fieldErrors.menu_Name_EN
+              className={`w-full px-2.5 py-1.5 text-sm border rounded transition-colors focus:outline-none focus:ring-1 ${fieldErrors.menuNameEn
                 ? 'border-red-300 focus:ring-red-200 bg-red-50'
                 : 'border-gray-300 focus:ring-blue-300 focus:border-blue-400'
                 }`}
             />
-            {fieldErrors.menu_Name_EN && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.menu_Name_EN}</p>}
+            {fieldErrors.menuNameEn && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.menuNameEn}</p>}
           </div>
 
           {/* Row 4: Parent Menu - Quick Selection */}
@@ -200,14 +200,14 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
                 <button
                   type="button"
                   onClick={() => setShowParentSelect(!showParentSelect)}
-                  className={`w-full px-2.5 py-1.5 text-sm border rounded transition-colors focus:outline-none focus:ring-1 text-left flex items-center justify-between ${fieldErrors.parent_ID
+                  className={`w-full px-2.5 py-1.5 text-sm border rounded transition-colors focus:outline-none focus:ring-1 text-left flex items-center justify-between ${fieldErrors.parentId
                     ? 'border-red-300 bg-red-50'
                     : 'border-gray-300 hover:border-gray-400'
                     }`}
                 >
-                  <span className={formData.parent_ID ? 'text-gray-900' : 'text-gray-400'}>
-                    {formData.parent_ID
-                      ? `${formData.parent_ID} - ${menus.find(m => m.menu_ID === formData.parent_ID)?.menu_Name}`
+                  <span className={formData.parentId ? 'text-gray-900' : 'text-gray-400'}>
+                    {formData.parentId
+                      ? `${formData.parentId} - ${menus.find(m => m.menuId === formData.parentId)?.menuName}`
                       : 'Chọn chương trình cha...'}
                   </span>
                   <ChevronDown className="w-4 h-4 text-gray-400" />
@@ -222,17 +222,17 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
                       ) : (
                         parentMenus.map(menu => (
                           <button
-                            key={menu.menu_ID}
+                            key={menu.menuId}
                             type="button"
                             onClick={() => {
-                              setFormData({ ...formData, parent_ID: menu.menu_ID })
+                              setFormData({ ...formData, parentId: menu.menuId })
                               setShowParentSelect(false)
-                              if (fieldErrors.parent_ID) setFieldErrors({ ...fieldErrors, parent_ID: '' })
+                              if (fieldErrors.parentId) setFieldErrors({ ...fieldErrors, parentId: '' })
                             }}
                             className="w-full px-3 py-2 text-left text-xs hover:bg-blue-50 transition-colors border-b border-gray-100 last:border-0"
                           >
-                            <div className="font-medium text-gray-900">{menu.menu_ID}</div>
-                            <div className="text-gray-500">{menu.menu_Name}</div>
+                            <div className="font-medium text-gray-900">{menu.menuId}</div>
+                            <div className="text-gray-500">{menu.menuName}</div>
                           </button>
                         ))
                       )}
@@ -240,7 +240,7 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
                   </>
                 )}
               </div>
-              {fieldErrors.parent_ID && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.parent_ID}</p>}
+              {fieldErrors.parentId && <p className="text-red-500 text-[10px] mt-0.5">{fieldErrors.parentId}</p>}
             </div>
           )}
 
@@ -262,8 +262,8 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
               <label className="text-xs text-gray-600 mb-1 block">{t.program.sortOrder}</label>
               <input
                 type="number"
-                value={formData.sort_Order}
-                onChange={(e) => setFormData({ ...formData, sort_Order: parseInt(e.target.value) || 0 })}
+                value={formData.sortOrder}
+                onChange={(e) => setFormData({ ...formData, sortOrder: parseInt(e.target.value) || 0 })}
                 className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded bg-gray-50 focus:outline-none"
               />
             </div>
@@ -285,8 +285,8 @@ export default function EditProgramDialog({ open, menu, onOpenChange, menus, isD
           <div className="flex items-center gap-2 pt-1">
             <input
               type="checkbox"
-              checked={formData.is_Active}
-              onChange={(e) => setFormData({ ...formData, is_Active: e.target.checked })}
+              checked={formData.isActive}
+              onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
               className="w-4 h-4 rounded border-gray-300"
             />
             <label className="text-xs text-gray-700">{t.program.active}</label>

@@ -1,6 +1,6 @@
 export const TEMPLATE_DOWNLOADS = {
   unionReward: {
-    url: 'http://192.168.60.13/HRIS_PersonPhoto/ExcelTemplate/CD_File_KhenThuong_Mau.xlsx',
+    url: '/HRIS_PersonPhoto/ExcelTemplate/CD_File_KhenThuong_Mau.xlsx',
     filename: 'CD_File_KhenThuong_Mau.xlsx',
   },
   // Thêm các template khác ở đây

@@ -41,9 +41,9 @@ const fetchProgramData = async () => {
       .filter((menu: any) => menu.path)
       .map((menu: any) => ({
         path: menu.path,
-        menu_ID: menu.menu_ID,
-        menu_Name: menu.menu_Name,
-        menu_Name_EN: menu.menu_Name_EN
+        menu_ID: menu.menuId,
+        menu_Name: menu.menuName,
+        menu_Name_EN: menu.menuNameEn
       }));
     isCacheFetched = true;
   } catch (error) {
@@ -91,6 +91,66 @@ const processQueue = (error: Error | null, token: string | null = null) => {
   failedQueue = [];
 };
 
+// Module-level constant - URL to program code mapping (allocated once, not per-request)
+const URL_TO_PROGRAM_MAP: ReadonlyArray<[string, string]> = [
+  // Category (DM)
+  ['/category/Certificates', 'DM-CC'],
+  ['/category/Contract', 'DM-LHD'],
+  ['/category/State', 'DM-QG'],
+  ['/category/Nation', 'DM-DT'],
+  ['/category/ComputerSkill', 'DM-CCTH'],
+  ['/category/ForeignLanguage', 'DM-NN'],
+  ['/category/Religion', 'DM-TG'],
+  ['/category/Position', 'DM-CVU'],
+  ['/category/Decided', 'DM-QD'],
+  ['/category/Qualification', 'DM-TDCM'],
+  ['/category/Job', 'DM-CV'],
+  ['/category/Vacation', 'DM-LP'],
+  ['/category/MonthHoliday', 'DM-NCNL'],
+  ['/category/Rating', 'DM-LBB'],
+  ['/category/RatingMoney', 'DM-BBCVU'],
+  ['/category/CausesAccident', 'DM-TNLD'],
+  ['/category/Education', 'DM-HV'],
+  // System (HT)
+  ['/system/user', 'HT-ND'],
+  ['/system/program', 'HT-CT'],
+  ['/system/permission', 'HT-PQ'],
+  // Human Resources (NS)
+  ['/person/person/Recruitment', 'NS-NS-TD'],
+  ['/person/person/DataPerson', 'NS-NS-CNHSNS'],
+  ['/person/DataDepartment', 'NS-CNNX'],
+  ['/person/datadepartment/Branch', 'NS-CNNX'],
+  ['/person/discipline/PersonDiscipline', 'NS-KLLD-NNKL'],
+  ['/Person/MedicalRegister', 'NS-DKKCB'],
+  ['/Person/Rating/DataCaculateRating', 'NS-BB-BBT'],
+  ['/ListYearRating', 'NS-BB-BBCN'],
+  ['/Person/Person/DataBlackList', 'NS-NS-DSD'],
+  // Union - Chức năng (CN)
+  ['/union/function/UnionMember', 'CN-KNDV'],           // Kết nạp đoàn viên
+  ['/union/function/UnionReward', 'CN-KT'],             // Khen thưởng
+  ['/union/function/UnionMidAutumnSupport', 'CN-HTTT'], // Hỗ trợ trung thu
+  ['/union/function/UnionMoney', 'CN-LDSDP'],           // Lập danh sách đoàn phí
+  ['/union/function/UnionChildWellStudying', 'CN-CDVHG'], // Con đoàn viên học giỏi
+  ['/union/function/UnionVisit', 'CN-CLDV'],            // Chăm lo đoàn viên (Thăm hỏi)
+  ['/union/function/UnionSituation', 'CN-CLDV'],        // Chăm lo đoàn viên (Hoàn cảnh)
+  ['/union/function/UnionGoldHeartFund', 'CN-CLDV'],    // Chăm lo đoàn viên (Quỹ tấm lòng vàng)
+  ['/union/function/UnionRating', 'CN-CLDV'],           // Chăm lo đoàn viên (Bình bầu)
+  ['/union/function/UnionDiscipline', 'CN-KLDV'],       // Kỷ luật đoàn viên
+  ['/union/function/UnionRelationship', 'TK-MQHHNCC'],  // Mối quan hệ hôn nhân con cái
+  // Union - Thống kê (TK)
+  ['/union/statistical/UnionList', 'TK-DSDV'],          // Danh sách đoàn viên
+  ['/union/statistical/UnionActivities', 'TK-BCHDCD'],  // Báo cáo hoạt động công đoàn
+  // Báo cáo (BC)
+  ['/Report/DataChildSupportUnder6YearsOld', 'BC-TKTS-TCCND6T'],  // Trẻ con dưới 6 tuổi
+  ['/Person/Person/ReportSalaryStatisticsCBCNV', 'NS-NS-TKLCBCNV'],
+  ['/Person/RequestMagneticcardId', 'NS-DNLLTT'],
+  ['/Person/Person/StatReqAddPersonnel/list', 'NS-NS-TKDNPSNS'],
+  ['/Person/Person/TaxRegistrationBankCard', 'NS-NS-PDKTSTK'],
+  ['/Person/Person/UpdateTaxBankNumber', 'NS-NS-CNMSTSTK'],
+];
+
+const EXCLUDED_URLS = ['login', 'refresh', 'web-logs', 'WebMenu'];
+
 axiosInstance.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     const token = useAuthStore.getState().accessToken;
@@ -104,76 +164,11 @@ axiosInstance.interceptors.request.use(
     const url = config.url || '';
 
     if (method && ['post', 'put', 'delete'].includes(method)) {
-      if (!url.includes('login') && !url.includes('refresh') && !url.includes('web-logs') && !url.includes('WebMenu')) {
-        // Map API URL to program code
-        const urlMap: Record<string, string> = {
-          // Category (DM)
-          '/category/Certificates': 'DM-CC',
-          '/category/Contract': 'DM-LHD',
-          '/category/State': 'DM-QG',
-          '/category/Nation': 'DM-DT',
-          '/category/ComputerSkill': 'DM-CCTH',
-          '/category/ForeignLanguage': 'DM-NN',
-          '/category/Religion': 'DM-TG',
-          '/category/Position': 'DM-CVU',
-          '/category/Decided': 'DM-QD',
-          '/category/Qualification': 'DM-TDCM',
-          '/category/Job': 'DM-CV',
-          '/category/Vacation': 'DM-LP',
-          '/category/MonthHoliday': 'DM-NCNL',
-          '/category/Rating': 'DM-LBB',
-          '/category/RatingMoney': 'DM-BBCVU',
-          '/category/CausesAccident': 'DM-TNLD',
-          '/category/Education': 'DM-HV',
-          // System (HT)
-          '/system/user': 'HT-ND',
-          '/system/program': 'HT-CT',
-          '/system/permission': 'HT-PQ',
-          // Human Resources (NS)
-          '/person/person/Recruitment': 'NS-NS-TD',
-          '/person/person/DataPerson': 'NS-NS-CNHSNS',
-          '/person/DataDepartment': 'NS-CNNX',
-          '/person/datadepartment/Branch': 'NS-CNNX',
-          '/person/discipline/PersonDiscipline': 'NS-KLLD-NNKL',
-          '/Person/MedicalRegister': 'NS-DKKCB',
-          '/Person/Rating/DataCaculateRating': 'NS-BB-BBT',
-          '/ListYearRating': 'NS-BB-BBCN',
-          '/Person/Person/DataBlackList': 'NS-NS-DSD',
-          // Union - Chức năng (CN)
-          '/union/function/UnionMember': 'CN-KNDV',           // Kết nạp đoàn viên
-          '/union/function/UnionReward': 'CN-KT',             // Khen thưởng
-          '/union/function/UnionMidAutumnSupport': 'CN-HTTT', // Hỗ trợ trung thu
-          '/union/function/UnionMoney': 'CN-LDSDP',           // Lập danh sách đoàn phí
-          '/union/function/UnionChildWellStudying': 'CN-CDVHG', // Con đoàn viên học giỏi
-          '/union/function/UnionVisit': 'CN-CLDV',            // Chăm lo đoàn viên (Thăm hỏi)
-          '/union/function/UnionSituation': 'CN-CLDV',        // Chăm lo đoàn viên (Hoàn cảnh)
-          '/union/function/UnionGoldHeartFund': 'CN-CLDV',    // Chăm lo đoàn viên (Quỹ tấm lòng vàng)
-          '/union/function/UnionRating': 'CN-CLDV',           // Chăm lo đoàn viên (Bình bầu)
-          '/union/function/UnionDiscipline': 'CN-KLDV',       // Kỷ luật đoàn viên
-          '/union/function/UnionRelationship': 'TK-MQHHNCC',  // Mối quan hệ hôn nhân con cái
-          // Union - Thống kê (TK)
-          '/union/statistical/UnionList': 'TK-DSDV',          // Danh sách đoàn viên
-          '/union/statistical/UnionActivities': 'TK-BCHDCD',  // Báo cáo hoạt động công đoàn
-          // Báo cáo (BC)
-          '/Report/DataChildSupportUnder6YearsOld': 'BC-TKTS-TCCND6T',  // Trẻ con dưới 6 tuổi
-          '/Person/Person/ReportSalaryStatisticsCBCNV': 'NS-NS-TKLCBCNV',
-          '/Person/RequestMagneticcardId': 'NS-DNLLTT',
-          '/Person/Person/StatReqAddPersonnel/list': 'NS-NS-TKDNPSNS',
-          '/Person/Person/TaxRegistrationBankCard': 'NS-NS-PDKTSTK',
-          '/Person/Person/UpdateTaxBankNumber': 'NS-NS-CNMSTSTK',
-        };
-
-        let programCode = '';
-        for (const [apiPath, code] of Object.entries(urlMap)) {
-          if (url.includes(apiPath)) {
-            programCode = code;
-            break;
-          }
-        }
-
-        if (programCode) {
-          // Add program code to header
-          config.headers['X-Action-Name'] = programCode;
+      if (!EXCLUDED_URLS.some(excl => url.includes(excl))) {
+        // Find matching program code from pre-allocated map
+        const match = URL_TO_PROGRAM_MAP.find(([apiPath]) => url.includes(apiPath));
+        if (match) {
+          config.headers['X-Action-Name'] = match[1];
         }
       }
     }
@@ -210,7 +205,7 @@ axiosInstance.interceptors.response.use(
         // Get systemType BEFORE clearAuth (which resets it to 'HR')
         const currentSystemType = useAuthStore.getState().systemType;
         useAuthStore.getState().clearAuth();
-        const loginPath = currentSystemType === 'CD' ? '/CD/login' : '/login';
+        const loginPath = '/login';
 
         if (navigateAction) {
           navigateAction(loginPath);
@@ -259,7 +254,7 @@ axiosInstance.interceptors.response.use(
           // Get systemType BEFORE clearAuth (which resets it to 'HR')
           const currentSystemType = useAuthStore.getState().systemType;
           useAuthStore.getState().clearAuth();
-          const loginPath = currentSystemType === 'CD' ? '/CD/login' : '/login';
+          const loginPath = '/login';
           if (navigateAction) {
             navigateAction(loginPath);
           } else {

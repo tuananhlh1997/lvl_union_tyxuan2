@@ -1,386 +1,614 @@
-import React, { useState, useMemo, useRef, memo, useCallback, useEffect } from 'react'
+import React, { useState, useEffect, useRef, useMemo, memo, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useSessionStorage } from '@/shared/useSessionStorage'
-import { Button } from '@/components/ui/button'
-import type { ColDef } from 'ag-grid-community'
-import { useToast } from '@/components/ui/use-toast'
-import { StandardDataTable, TABLE_HEADER_STYLE, ColumnSelector } from '@/shared/components'
+import { Table, Button, Input, App, Tooltip, Popconfirm, Empty, Pagination, DatePicker, Radio, Spin, Modal, Image } from 'antd'
+import {
+  Download,
+  Search,
+  Edit3,
+  RefreshCw,
+  Users,
+  CalendarDays,
+  Camera
+} from 'lucide-react'
+import {
+  TeamOutlined,
+  ManOutlined,
+  WomanOutlined
+} from '@ant-design/icons'
 import { useLanguage } from '@/shared/i18n/useLanguage'
-import { useColumnVisibility } from '@/shared/hooks'
 import { useUnionMembers, useUnionMembersByDate } from './hooks'
-import { Download, Search, Loader2 } from 'lucide-react'
 import type { UnionMember } from './api'
 import EditUnionMemberDialog from './EditUnionMemberDialog'
-import { exportToExcel } from '@/shared/utils/excelExport'
 import { useExcelConfigStore } from '@/shared/utils/excelConfigStore'
-import * as fs from 'file-saver'
-import ListFilter from '@/shared/components/ListFilter'
-import { DatePicker } from '@/components/ui/date_picker'
+import { useColumnVisibility } from '@/shared/components/ColumnVisibility'
+import { renderSearchFilter, renderDateFilter } from '@/shared/utils/tableHelpers'
+import dayjs from 'dayjs'
 
-const ITEMS_PER_PAGE = 50
-const EMPTY_LIST: UnionMember[] = []
+const THEME_COLOR = '#1677ff'
+const PHOTO_BASE_URL = 'http://192.168.60.13/HRIS_PersonPhoto'
 
-const MemoizedStandardDataTable = memo(StandardDataTable)
+const { RangePicker } = DatePicker
 
-const formatDate = (dateString: string | null | undefined): string => {
-  if (!dateString) return '-'
-  const date = new Date(dateString)
-  if (isNaN(date.getTime())) return '-'
-  const day = String(date.getDate()).padStart(2, '0')
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const year = date.getFullYear()
-  return `${day}/${month}/${year}`
+const formatDate = (date: string | null | undefined) => {
+  if (!date) return ''
+  return dayjs(date).format('DD/MM/YYYY')
+}
+
+const renderHeader = (title: string) => {
+  if (!title || typeof title !== 'string') return title
+  const lines = title.split('\n')
+  if (lines.length <= 1) return title
+  return (
+    <div className="flex flex-col leading-[1.2] py-1">
+      <span className="whitespace-nowrap text-[11px] font-semibold">{lines[0]}</span>
+      <span className="text-[10px] font-normal text-gray-500 whitespace-nowrap">{lines[1]}</span>
+    </div>
+  )
 }
 
 const UnionMemberListPage = memo(function UnionMemberListPage() {
-  const { toast } = useToast()
   const queryClient = useQueryClient()
-  const { language, t } = useLanguage()
-  const [shouldFetch, setShouldFetch] = useState(false)
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
-  const shouldFetchAll = shouldFetch && !startDate && !endDate
-  const { data: unionMembers = EMPTY_LIST, isLoading, refetch } = useUnionMembers(shouldFetchAll, 'all')
-  const { data: dateFilteredMembers = EMPTY_LIST, isLoading: isDateLoading } = useUnionMembersByDate(startDate, endDate, shouldFetch)
-  const memberList = Array.isArray(unionMembers) ? unionMembers : EMPTY_LIST
-  const gridRef = useRef<any>(null)
-  const [searchInputValue, setSearchInputValue] = useState('')
-  const [activeSearchQuery, setActiveSearchQuery] = useState('') // Chỉ cập nhật khi nhấn Enter/nút tìm kiếm
-  const [showEditModal, setShowEditModal] = useState(false)
-  const [selectedMember, setSelectedMember] = useState<UnionMember | null>(null)
-  const [displayedData, setDisplayedData] = useState<UnionMember[]>([])
-  const [isExporting, setIsExporting] = useState(false)
+  const { t } = useLanguage()
+  const { message } = App.useApp()
 
-  // Client-side filtering: chỉ filter khi nhấn Enter/nút tìm kiếm, không gọi API
-  const filteredData = useMemo(() => {
-    if (!shouldFetch && !startDate && !endDate) return []
-    const sourceData = startDate && endDate ? dateFilteredMembers : memberList
+  const [tableBodyHeight, setTableBodyHeight] = useState<number>(400)
+  const tableWrapperRef = useRef<HTMLDivElement>(null)
 
-    // Nếu không có search query, trả về toàn bộ data
-    if (!activeSearchQuery.trim()) return sourceData
+  const [dateRange, setDateRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null]>([null, null])
+  const [statusFilter, setStatusFilter] = useState<string>('all')
 
-    // Filter client-side dựa trên activeSearchQuery
-    const search = activeSearchQuery.toLowerCase().trim()
-    return sourceData.filter(item => {
-      return (
-        (item.person_ID || '').toLowerCase().includes(search) ||
-        (item.person_Name || '').toLowerCase().includes(search) ||
-        (item.cccd || '').toLowerCase().includes(search)
-      )
-    })
-  }, [activeSearchQuery, memberList, startDate, endDate, dateFilteredMembers, shouldFetch])
-
-  const columnVisibility = useColumnVisibility({
-    defaultVisibleColumns: [
-      'person_Name', 'department_Current', 'department_Old_ID', 'person_ID', 'decided_Number',
-      'nation_Name', 'religion_Name', 'nam', 'nu', 'birthday', 'home_Address', 'id', 'cccd',
-      'iD_Day', 'provinces_Name', 'bank_Number', 'mobilephone_Number', 'position_Name', 'education',
-      'qualification_Name', 'political_Level', 'appoinment_Date', 'date_Come_In', 'sign_Contract_Date_',
-      'contract_Name', 'ngayVaoDoan', 'chuyenDen', 'chuyenDi', 'thoiViec', 'ngayThoiViec', 'reason',
-      'theDoan', 'theDang', 'ngayVaoDang', 'noiVaoDoan', 'noiVaoDang', 'chucVuDoan', 'chucVuDang', 'remark'
-    ]
+  const [activeFilters, setActiveFilters] = useState({
+    fromDate: '',
+    toDate: '',
+    status: 'all',
+    searchTrigger: 0
   })
 
-  const allColumns = useMemo<ColDef<UnionMember>[]>(() => {
-    const baseColumns: ColDef<UnionMember>[] = [
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
+
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [selectedMember, setSelectedMember] = useState<UnionMember | null>(null)
+  const [isExporting, setIsExporting] = useState(false)
+  const [tableFilters, setTableFilters] = useState<Record<string, any>>({})
+  const [showPhotoModal, setShowPhotoModal] = useState(false)
+  const [photoMember, setPhotoMember] = useState<UnionMember | null>(null)
+  const [photoError, setPhotoError] = useState(false)
+
+  const handleViewPhoto = useCallback((record: UnionMember) => {
+    setPhotoMember(record)
+    setPhotoError(false)
+    setShowPhotoModal(true)
+  }, [])
+
+  const { data: unionMembers = [], isLoading } = useUnionMembers(
+    activeFilters.searchTrigger > 0 && !activeFilters.fromDate && !activeFilters.toDate,
+    'all',
+    activeFilters.searchTrigger
+  )
+  const { data: dateFilteredMembers = [], isLoading: isDateLoading } = useUnionMembersByDate(
+    activeFilters.fromDate,
+    activeFilters.toDate,
+    activeFilters.searchTrigger > 0 && !!activeFilters.fromDate && !!activeFilters.toDate,
+    activeFilters.searchTrigger
+  )
+
+  const loading = isLoading || isDateLoading
+
+  // Measure Table Height
+  useEffect(() => {
+    const el = tableWrapperRef.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setTableBodyHeight(el.clientHeight))
+    observer.observe(el)
+    setTableBodyHeight(el.clientHeight)
+    return () => observer.disconnect()
+  }, [])
+
+  const sourceData = useMemo(() => {
+    if (activeFilters.searchTrigger === 0) return []
+    return activeFilters.fromDate && activeFilters.toDate ? dateFilteredMembers : unionMembers
+  }, [activeFilters, dateFilteredMembers, unionMembers])
+
+  const handleSearch = () => {
+    setActiveFilters({
+      fromDate: dateRange[0]?.format('YYYY-MM-DD') || '',
+      toDate: dateRange[1]?.format('YYYY-MM-DD') || '',
+      status: statusFilter,
+      searchTrigger: activeFilters.searchTrigger + 1
+    })
+    setCurrentPage(1)
+  }
+
+  const filteredData = useMemo(() => {
+    let result = sourceData
+
+    if (activeFilters.status !== 'all') {
+      result = result.filter(item => item.personStatus === activeFilters.status)
+    }
+
+    result = result.filter(e => {
+      return Object.entries(tableFilters).every(([key, values]) => {
+        if (!values || (values as any).length === 0) return true
+        const searchValues = values as string[]
+
+        let cellValue = String((e as any)[key] || '')
+
+        // Special handling for dates to allow searching by formatted string
+        if (['dateComeIn', 'dateJoinUnion', 'birthday', 'retiredDate', 'appointmentDate', 'signContractDate', 'dateJoinParty'].includes(key)) {
+          cellValue = formatDate(cellValue)
+        }
+
+        return searchValues.some(val =>
+          cellValue.toLowerCase().includes(String(val).toLowerCase())
+        )
+      })
+    })
+
+    return result
+  }, [sourceData, activeFilters.status, tableFilters])
+
+  const paginatedData = useMemo(() => {
+    return filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  }, [filteredData, currentPage, pageSize])
+
+  const columns = useMemo(() => {
+    const cols = [
       {
-        headerName: t.union.member.columns.actions,
-        width: 100,
-        pinned: 'left',
-        cellClass: 'ag-center-aligned',
-        headerClass: 'ag-center-aligned',
-        cellRenderer: (params: any) => (
-          <div className="flex gap-1 justify-center items-center">
-            <button
-              onClick={() => {
-                setSelectedMember(params.data)
-                setShowEditModal(true)
-              }}
-              disabled={params.data.thoiViec === true || params.data.thoiViec === 1}
-              className={`p-1 rounded transition-colors ${params.data.thoiViec === true || params.data.thoiViec === 1
-                ? 'text-gray-300 cursor-not-allowed'
-                : 'text-yellow-600 hover:bg-yellow-100'
-                }`}
-              title={t.union.member.buttons.edit}
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-            </button>
+        title: renderHeader(t.union.member.columns.actions),
+        key: 'actions',
+        width: 110,
+        fixed: 'left' as const,
+        align: 'center' as const,
+        render: (_: any, record: UnionMember) => (
+          <div className="flex items-center justify-center gap-0.5">
+            <Tooltip title={t.union.member.buttons.edit} mouseEnterDelay={0.2} arrow={false}>
+              <Button
+                type="text"
+                size="small"
+                icon={<Edit3 size={14} strokeWidth={2} />}
+                style={{ color: record.isRetired ? '#d1d5db' : '#2563eb' }}
+                className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${record.isRetired ? '' : 'hover:!text-[#1d4ed8] hover:bg-blue-50'}`}
+                disabled={!!record.isRetired}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setSelectedMember(record)
+                  setShowEditModal(true)
+                }}
+              />
+            </Tooltip>
+            <Tooltip title="Xem hình" mouseEnterDelay={0.2} arrow={false}>
+              <Button
+                type="text"
+                size="small"
+                icon={<Camera size={14} strokeWidth={2} />}
+                className="h-7 w-7 flex items-center justify-center rounded-md transition-colors text-emerald-600 hover:!text-emerald-700 hover:bg-emerald-50"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleViewPhoto(record)
+                }}
+              />
+            </Tooltip>
           </div>
         ),
       },
       {
-        headerName: t.union.member.columns.stt,
-        width: 60,
-        pinned: 'left',
-        cellClass: 'ag-center-aligned',
-        headerClass: 'ag-center-aligned',
-        cellRenderer: (params: any) => (params.node?.rowIndex ?? -1) + 1
+        title: renderHeader(t.union.member.columns.status),
+        dataIndex: 'personStatus',
+        key: 'personStatus',
+        width: 110,
+        fixed: 'left' as const,
+        align: 'center' as const,
+        render: (v: string) => {
+          const isActive = v === '1'
+          return (
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap ${isActive ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-red-50 text-red-600 border border-red-100'}`}>
+              {isActive ? t.union.member.labels.statusActive : t.union.member.labels.statusResigned}
+            </span>
+          )
+        }
       },
-      { field: 'person_Name', headerName: t.union.member.columns.personName, width: 200, pinned: 'left', filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'department_Current', headerName: t.union.member.columns.departmentCurrent, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'department_Old_ID', headerName: t.union.member.columns.departmentOldId, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'person_ID', headerName: t.union.member.columns.personId, width: 120, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'decided_Number', headerName: t.union.member.columns.decidedNumber, width: 120, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'nation_Name', headerName: t.union.member.columns.nationName, width: 120, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'religion_Name', headerName: t.union.member.columns.religionName, width: 120, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'nam', headerName: t.union.member.columns.nam, width: 80, filter: ListFilter, valueFormatter: (params: any) => params.value ? '✕' : '', wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'nu', headerName: t.union.member.columns.nu, width: 80, filter: ListFilter, valueFormatter: (params: any) => params.value ? '✕' : '', wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'birthday', headerName: t.union.member.columns.birthday, width: 130, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'home_Address', headerName: t.union.member.columns.homeAddress, width: 250, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'id', headerName: t.union.member.columns.id, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'cccd', headerName: t.union.member.columns.cccd, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'iD_Day', headerName: t.union.member.columns.idDay, width: 130, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'provinces_Name', headerName: t.union.member.columns.provincesName, width: 120, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'bank_Number', headerName: t.union.member.columns.bankNumber, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'mobilephone_Number', headerName: t.union.member.columns.mobilephoneNumber, width: 130, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'position_Name', headerName: t.union.member.columns.positionName, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'education', headerName: t.union.member.columns.education, width: 120, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'qualification_Name', headerName: t.union.member.columns.qualificationName, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'political_Level', headerName: t.union.member.columns.politicalLevel, width: 120, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'appoinment_Date', headerName: t.union.member.columns.appoinmentDate, width: 150, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'date_Come_In', headerName: t.union.member.columns.dateComeIn, width: 150, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'sign_Contract_Date_', headerName: t.union.member.columns.signContractDate, width: 150, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'contract_Name', headerName: t.union.member.columns.contractName, width: 150, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'ngayVaoDoan', headerName: t.union.member.columns.ngayVaoDoan, width: 150, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'chuyenDen', headerName: t.union.member.columns.chuyenDen, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'chuyenDi', headerName: t.union.member.columns.chuyenDi, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'thoiViec', headerName: t.union.member.columns.thoiViec, width: 120, filter: true, valueFormatter: (params: any) => params.value ? '✕' : '', wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'ngayThoiViec', headerName: t.union.member.columns.ngayThoiViec, width: 150, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'reason', headerName: t.union.member.columns.reason, width: 200, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'theDoan', headerName: t.union.member.columns.theDoan, width: 120, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'theDang', headerName: t.union.member.columns.theDang, width: 120, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'ngayVaoDang', headerName: t.union.member.columns.ngayVaoDang, width: 150, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'noiVaoDoan', headerName: t.union.member.columns.noiVaoDoan, width: 200, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'noiVaoDang', headerName: t.union.member.columns.noiVaoDang, width: 200, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'chucVuDoan', headerName: t.union.member.columns.chucVuDoan, width: 150, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'chucVuDang', headerName: t.union.member.columns.chucVuDang, width: 150, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-      { field: 'remark', headerName: t.union.member.columns.remark, width: 200, filter: true, valueFormatter: (params: any) => params.value || '-', wrapHeaderText: true, autoHeaderHeight: true },
+      {
+        title: renderHeader(t.union.member.columns.personId), dataIndex: 'personId', key: 'personId', width: 100, fixed: 'left' as const,
+        sorter: (a: UnionMember, b: UnionMember) => (a.personId || '').localeCompare(b.personId || ''),
+        ...renderSearchFilter('Tìm số thẻ...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.personName), dataIndex: 'personName', key: 'personName', width: 200, fixed: 'left' as const,
+        sorter: (a: UnionMember, b: UnionMember) => (a.personName || '').localeCompare(b.personName || ''),
+        ...renderSearchFilter('Tìm tên...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.departmentCurrent), dataIndex: 'departmentCurrent', key: 'departmentCurrent', width: 180, ellipsis: true,
+        ...renderSearchFilter('Tìm đơn vị...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.departmentOldId), dataIndex: 'departmentOldId', key: 'departmentOldId', width: 180, ellipsis: true,
+        ...renderSearchFilter('Tìm đơn vị tính lương...')
+      },
+      { title: renderHeader(t.union.member.columns.decidedNumber), dataIndex: 'decidedNumber', key: 'decidedNumber', width: 120 },
+      {
+        title: renderHeader(t.union.member.columns.nationName), dataIndex: 'nationName', key: 'nationName', width: 100,
+        ...renderSearchFilter('Tìm dân tộc...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.religionName), dataIndex: 'religionName', key: 'religionName', width: 100,
+        ...renderSearchFilter('Tìm tôn giáo...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.nam), dataIndex: 'genderMale', key: 'genderMale', width: 70, align: 'center' as const,
+        render: (v: any) => {
+          const s = String(v || '').trim().toUpperCase()
+          return (s === 'X' || s === 'V' || s === '1' || s === 'TRUE' || s === 'Y') ? <span className="font-bold text-gray-700">✓</span> : ''
+        }
+      },
+      {
+        title: renderHeader(t.union.member.columns.nu), dataIndex: 'genderFemale', key: 'genderFemale', width: 70, align: 'center' as const,
+        render: (v: any) => {
+          const s = String(v || '').trim().toUpperCase()
+          return (s === 'X' || s === 'V' || s === '1' || s === 'TRUE' || s === 'Y') ? <span className="font-bold text-pink-600">✓</span> : ''
+        }
+      },
+      { title: renderHeader(t.union.member.columns.birthday), dataIndex: 'birthday', key: 'birthday', width: 110, align: 'center' as const, render: (v: any) => formatDate(v) },
+      { title: renderHeader(t.union.member.columns.homeAddress), dataIndex: 'homeAddress', key: 'homeAddress', width: 250, ellipsis: true },
+      {
+        title: renderHeader(t.union.member.columns.id), dataIndex: 'id', key: 'id', width: 130,
+        ...renderSearchFilter('Tìm CMND...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.cccd), dataIndex: 'cccd', key: 'cccd', width: 150,
+        ...renderSearchFilter('Tìm CCCD...')
+      },
+      { title: renderHeader(t.union.member.columns.idDay), dataIndex: 'idDay', key: 'idDay', width: 110, align: 'center' as const, render: (v: any) => formatDate(v) },
+      {
+        title: renderHeader(t.union.member.columns.provincesName), dataIndex: 'provincesName', key: 'provincesName', width: 220,
+        ...renderSearchFilter('Tìm tỉnh...')
+      },
+      { title: renderHeader(t.union.member.columns.bankNumber), dataIndex: 'bankNumber', key: 'bankNumber', width: 150 },
+      { title: renderHeader(t.union.member.columns.mobilephoneNumber), dataIndex: 'mobilephoneNumber', key: 'mobilephoneNumber', width: 120 },
+      {
+        title: renderHeader(t.union.member.columns.positionName), dataIndex: 'positionName', key: 'positionName', width: 150,
+        ...renderSearchFilter('Tìm chức vụ...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.education), dataIndex: 'education', key: 'education', width: 120,
+        ...renderSearchFilter('Tìm trình độ...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.qualificationName), dataIndex: 'qualificationName', key: 'qualificationName', width: 130,
+        ...renderSearchFilter('Tìm chuyên môn...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.politicalLevel), dataIndex: 'politicalLevel', key: 'politicalLevel', width: 110,
+        ...renderSearchFilter('Tìm chính trị...')
+      },
+      { title: renderHeader(t.union.member.columns.appoinmentDate), dataIndex: 'appointmentDate', key: 'appointmentDate', width: 140, align: 'center' as const, render: (v: any) => formatDate(v) },
+      {
+        title: renderHeader(t.union.member.columns.dateComeIn),
+        dataIndex: 'dateComeIn',
+        key: 'dateComeIn',
+        width: 120,
+        align: 'center' as const,
+        render: (v: any) => formatDate(v),
+        ...renderDateFilter()
+      },
+      { title: renderHeader(t.union.member.columns.signContractDate), dataIndex: 'signContractDate', key: 'signContractDate', width: 130, align: 'center' as const, render: (v: any) => formatDate(v) },
+      { title: renderHeader(t.union.member.columns.contractName), dataIndex: 'contractName', key: 'contractName', width: 170, render: (v: any) => <span className="whitespace-nowrap">{v}</span> },
+      {
+        title: renderHeader(t.union.member.columns.ngayVaoDoan),
+        dataIndex: 'dateJoinUnion',
+        key: 'dateJoinUnion',
+        width: 130,
+        align: 'center' as const,
+        render: (v: any) => <span className="text-emerald-600 font-medium">{formatDate(v)}</span>,
+        ...renderDateFilter()
+      },
+      { title: renderHeader(t.union.member.columns.chuyenDen), dataIndex: 'moveTo', key: 'moveTo', width: 120 },
+      { title: renderHeader(t.union.member.columns.chuyenDi), dataIndex: 'moveAway', key: 'moveAway', width: 120 },
+      {
+        title: renderHeader(t.union.member.columns.thoiViec), dataIndex: 'isRetired', key: 'isRetired', width: 110, align: 'center' as const,
+        render: (v: boolean) => v ? <span className="text-red-500 font-bold">✓</span> : ''
+      },
+      { title: renderHeader(t.union.member.columns.ngayThoiViec), dataIndex: 'retiredDate', key: 'retiredDate', width: 130, align: 'center' as const, render: (v: any) => formatDate(v) },
+      { title: renderHeader(t.union.member.columns.reason), dataIndex: 'reason', key: 'reason', width: 200, ellipsis: true },
+      { title: renderHeader(t.union.member.columns.theDoan), dataIndex: 'unionCard', key: 'unionCard', width: 120 },
+      { title: renderHeader(t.union.member.columns.theDang), dataIndex: 'partyCard', key: 'partyCard', width: 120 },
+      { title: renderHeader(t.union.member.columns.ngayVaoDang), dataIndex: 'dateJoinParty', key: 'dateJoinParty', width: 130, align: 'center' as const, render: (v: any) => formatDate(v) },
+      { title: renderHeader(t.union.member.columns.noiVaoDoan), dataIndex: 'placeJoinUnion', key: 'placeJoinUnion', width: 150, ellipsis: true },
+      { title: renderHeader(t.union.member.columns.noiVaoDang), dataIndex: 'placeJoinParty', key: 'placeJoinParty', width: 150, ellipsis: true },
+      {
+        title: renderHeader(t.union.member.columns.chucVuDoan), dataIndex: 'positionUnion', key: 'positionUnion', width: 150,
+        ...renderSearchFilter('Tìm chức vụ đoàn...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.chucVuDang), dataIndex: 'partyPosition', key: 'partyPosition', width: 130,
+        ...renderSearchFilter('Tìm chức vụ đảng...')
+      },
+      { title: renderHeader(t.union.member.columns.remark), dataIndex: 'remark', key: 'remark', width: 200, ellipsis: true },
     ]
-    return baseColumns
-  }, [t])
-
-  const columns = useMemo<ColDef<UnionMember>[]>(() => {
-    return allColumns.map(col => ({
+    return cols.map(col => ({
       ...col,
-      hide: col.field ? !columnVisibility.visibleColumns.has(col.field) : false
+      filteredValue: tableFilters[(col as any).key || (col as any).dataIndex] || null
     }))
-  }, [allColumns, columnVisibility.visibleColumns])
+  }, [t, tableFilters])
 
-  // Filter client-side khi nhấn Enter/nút tìm kiếm, chỉ gọi API nếu chưa có dữ liệu
-  const handleSearch = () => {
-    // Cập nhật activeSearchQuery để trigger filter client-side
-    setActiveSearchQuery(searchInputValue)
+  const { visibleColumns, renderVisibilityControl } = useColumnVisibility(columns as any)
+  const tableColumns = visibleColumns.map(col => col)
+  const totalWidth = visibleColumns.reduce((acc, col) => acc + (parseFloat(String(col.width)) || 150), 0)
 
-    // Chỉ gọi API nếu chưa load dữ liệu
-    if (!shouldFetch) {
-      setShouldFetch(true)
-    }
-  }
 
-  const handleExportCsv = async () => {
-    const dataToExport = displayedData.length > 0 ? displayedData : filteredData
 
-    if (dataToExport.length === 0) {
-      toast({
-        title: t.union.common.error,
-        description: t.union.common.noDataToExport,
-        variant: 'destructive'
-      })
+  const handleExport = async () => {
+    if (filteredData.length === 0) {
+      message.warning(t.union.common.noDataToExport)
       return
     }
 
     setIsExporting(true)
-    await new Promise(resolve => setTimeout(resolve, 0))
     try {
-      const columnsData = [
-        { field: 'stt', headerName: 'STT', width: 60 },
-        ...columns
-          .filter(col => col.field)
-          .map(col => {
-            const headerLines = col.headerName?.split('\n') || [col.field || '']
-            return {
-              field: col.field,
-              headerName: col.headerName || col.field,
-              width: col.width || 100
+      const { downloadExcelWithSavedConfig } = await import('@/shared/utils/excelExport')
+      const dataWithSTT = filteredData.map((item, idx) => ({ stt: idx + 1, ...item }))
+
+      // Helper to extract text from JSX titles
+      const getExcelText = (node: any): string => {
+        if (!node) return ''
+        if (typeof node === 'string') return node.replace(/\n/g, ' ')
+        if (Array.isArray(node)) return node.map(getExcelText).join(' ')
+        if (node.props && node.props.children) return getExcelText(node.props.children)
+        return ''
+      }
+
+      const cols = [
+        { field: 'stt', headerName: 'STT', width: 50 },
+        ...tableColumns.filter(c => (c as any).key !== 'actions').map(c => {
+          const field = String((c as any).dataIndex || (c as any).key)
+          return {
+            field,
+            headerName: getExcelText(c.title),
+            width: (parseFloat(String(c.width)) || 100),
+            valueFormatter: (val: any, record: UnionMember) => {
+              // Special formatting for boolean/status/gender columns to match UI
+              if (field === 'personStatus') {
+                return val === '1' ? t.union.member.labels.statusActive : t.union.member.labels.statusResigned
+              }
+              if (field === 'genderMale' || field === 'genderFemale') {
+                return String(val || '').trim() ? '✓' : ''
+              }
+              if (field === 'isRetired') {
+                return val ? '✓' : ''
+              }
+              if (['birthday', 'dateJoinUnion', 'idDay', 'appointmentDate', 'dateComeIn', 'signContractDate', 'retiredDate', 'dateJoinParty'].includes(field)) {
+                return val ? dayjs(val).format('DD/MM/YYYY') : ''
+              }
+              return val
             }
-          })
+          }
+        })
       ]
 
-      const dataWithStt = dataToExport.map((item, index) => ({
-        ...item,
-        stt: index + 1
-      }))
+      await downloadExcelWithSavedConfig(
+        dataWithSTT,
+        cols,
+        `DanhSachDoanVien_${dayjs().format('YYYYMMDD')}`,
+        { sheetName: 'Union Members' }
+      )
 
-      const savedConfig = useExcelConfigStore.getState().config || {}
-      const buffer = await exportToExcel(dataWithStt, columnsData, t.union.member.title, { ...savedConfig, sheetName: t.union.member.title })
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-      fs.saveAs(blob, `DanhSachDoanVien_${new Date().toISOString().split('T')[0]}.xlsx`)
-      toast({ title: t.union.common.success, description: t.union.common.exportSuccess, variant: 'success' })
+      message.success(t.union.common.exportSuccess)
     } catch (error) {
-      toast({ title: t.union.common.error, description: t.union.common.exportFailed, variant: 'destructive' })
+      message.error(t.union.common.exportFailed)
     } finally {
       setIsExporting(false)
     }
   }
 
-  const handleFilterChange = useCallback((data: UnionMember[]) => {
-    setDisplayedData(data)
-  }, [])
-
-  const handleGridReady = useCallback((params: any) => {
-    gridRef.current = params.api
-  }, [])
+  const stats = useMemo(() => {
+    const isChecked = (val: any) => {
+      const s = String(val || '').trim().toUpperCase()
+      return s === 'X' || s === 'V' || s === '1' || s === 'TRUE' || s === 'Y'
+    }
+    return {
+      total: filteredData.length,
+      male: filteredData.filter(i => isChecked(i.genderMale)).length,
+      female: filteredData.filter(i => isChecked(i.genderFemale)).length
+    }
+  }, [filteredData])
 
   return (
-    <>
-      <style>
-        {TABLE_HEADER_STYLE}
-        {`
-          .ag-header-cell-text {
-            white-space: pre-line !important;
-            line-height: 1.2 !important;
-          }
-        `}
-      </style>
-      {isExporting && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-xl">
-            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-            <span className="text-sm font-medium text-gray-700">{t.union.member.buttons.exporting}</span>
-          </div>
-        </div>
-      )}
-      <div className="flex flex-col h-full bg-white relative p-2">
-        {((shouldFetch && isLoading) || (startDate && endDate && isDateLoading)) && (
-          <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
-            <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
-              <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-              <span className="text-sm font-medium text-gray-700">{t.union.common.loading}</span>
-            </div>
-          </div>
-        )}
-        <div className="flex justify-between items-center mb-1 pb-1 gap-2">
-          <div className="flex gap-1.5 items-center">
-            <ColumnSelector
-              columns={allColumns}
-              visibleColumns={columnVisibility.visibleColumns}
-              onToggleColumn={columnVisibility.toggleColumn}
-              showSidebar={columnVisibility.showColumnSidebar}
-              sidebarRef={columnVisibility.sidebarRef}
-              buttonRef={columnVisibility.buttonRef}
-              onToggleSidebar={columnVisibility.setShowColumnSidebar}
-            />
-            <div className="relative">
-              <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-              <input
-                type="text"
-                placeholder={t.union.member.placeholders.search}
-                value={searchInputValue}
-                onChange={(e) => setSearchInputValue(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                className="pl-8 pr-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64 h-8"
-              />
-            </div>
-            <DatePicker
-              value={startDate}
-              onValueChange={setStartDate}
-              className="h-8 w-36"
-              placeholder="Từ ngày"
-            />
-            <span className="text-xs text-gray-500">{t.union.member.common.to}</span>
-            <DatePicker
-              value={endDate}
-              onValueChange={setEndDate}
-              className="h-8 w-36"
-              placeholder="Đến ngày"
-            />
-            <Button
-              onClick={handleSearch}
-              size="sm"
-              className="!px-2 !py-1 !h-8 !text-xs !bg-red-600 hover:!bg-red-700 !text-white"
-            >
-              <Search className="h-3.5 w-3.5 mr-1" />
-              {t.union.member.buttons.search}
-            </Button>
-
-          </div>
-          <div className="flex gap-1.5">
-            <Button
-              onClick={handleExportCsv}
-              size="sm"
-              className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
-              disabled={filteredData.length === 0 || isExporting}
-            >
-              <Download className="h-3.5 w-3.5 mr-1" />
-              {isExporting ? t.union.member.buttons.exporting : t.union.member.buttons.export}
-            </Button>
-          </div>
+    <div className="flex flex-col h-full bg-white relative overflow-hidden font-sans text-gray-900">
+      {/* Toolbar */}
+      <div className="shrink-0 px-4 py-1.5 flex items-center border-b border-gray-200 bg-white z-10">
+        <div className="flex items-center gap-3">
+          {renderVisibilityControl({ iconOnly: true })}
+          <RangePicker
+            value={dateRange}
+            onChange={(val: any) => setDateRange(val || [null, null])}
+            format="DD/MM/YYYY"
+            size="small"
+            className="w-64 h-[30px] text-[12px]"
+          />
+          <Radio.Group
+            value={statusFilter}
+            onChange={e => {
+              const val = e.target.value
+              setStatusFilter(val)
+              setCurrentPage(1)
+              // Clear search filters and table data when switching status
+              setActiveFilters(prev => ({
+                ...prev,
+                status: val,
+                searchTrigger: 0
+              }))
+            }}
+            size="small"
+            className="flex-shrink-0"
+          >
+            <Radio.Button value="all" className="text-[11px] h-[30px] leading-[28px]">Tất cả</Radio.Button>
+            <Radio.Button value="1" className="text-[11px] h-[30px] leading-[28px]">{t.union.member.labels.statusActive}</Radio.Button>
+            <Radio.Button value="0" className="text-[11px] h-[30px] leading-[28px]">{t.union.member.labels.statusResigned}</Radio.Button>
+          </Radio.Group>
+          <Button
+            type="primary"
+            size="small"
+            icon={<Search size={14} />}
+            onClick={handleSearch}
+            loading={loading}
+            className="h-[30px] px-4 text-[12px] font-bold shadow-sm rounded-md"
+            style={{ background: THEME_COLOR, borderColor: THEME_COLOR }}
+          >
+            {t.union.member.buttons.search}
+          </Button>
         </div>
 
-        {(shouldFetch && isLoading) || (startDate && endDate && isDateLoading) ? (
-          <div className="rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200 relative">
-            <div className="flex items-center justify-center h-full text-gray-500">
-              <p>{t.union.common.loading}</p>
-            </div>
+        <div className="flex-1" />
+
+        <div className="flex items-center gap-2">
+          <Button
+            size="small"
+            icon={<Download size={14} />}
+            className="h-[30px] px-3 text-[12px]"
+            onClick={handleExport}
+            disabled={filteredData.length === 0 || isExporting}
+          >
+            {t.union.member.buttons.export}
+          </Button>
+        </div>
+      </div>
+
+      {/* Table Container */}
+      <div ref={tableWrapperRef} className="flex-1 min-h-0 bg-white relative">
+        {loading ? (
+          <div className="h-full flex items-center justify-center">
+            <Spin tip={t.union.common.loading} size="large" />
           </div>
+        ) : activeFilters.searchTrigger > 0 && (filteredData.length > 0 || Object.values(tableFilters).some(v => (v as any)?.length > 0)) ? (
+          <Table
+            columns={tableColumns}
+            dataSource={paginatedData}
+            rowKey={(record, index) => record.personId || record.id || String(index)}
+            loading={isExporting}
+            size="small"
+            pagination={false}
+            scroll={{ x: totalWidth, y: Math.max(tableBodyHeight - 48, 100) }}
+            style={{ ['--category-scroll-y' as string]: `${Math.max(tableBodyHeight - 48, 100)}px` }}
+            bordered
+            className="category-table"
+            rowClassName={(record) => `group ${record.isRetired ? 'bg-gray-50' : ''}`}
+            onChange={(_pagination, filters) => setTableFilters(filters as any)}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={t.union.common.noData}
+                />
+              )
+            }}
+          />
         ) : (
-          <>
-            <MemoizedStandardDataTable
-              key="unionMember-table"
-              rowData={filteredData}
-              columnDefs={columns}
-              paginationPageSize={ITEMS_PER_PAGE}
-              onFilterChanged={handleFilterChange}
-              onGridReady={handleGridReady}
+          <div className="h-full flex flex-col items-center justify-center">
+            <Empty
+              image={Empty.PRESENTED_IMAGE_DEFAULT}
+              description={
+                <span className="text-gray-400 text-[13px] font-medium">
+                  {activeFilters.searchTrigger > 0 ? t.union.common.noData : (t.union.common.pleaseSelectDateRange || 'Vui lòng bấm Tìm kiếm để tải dữ liệu')}
+                </span>
+              }
             />
-            <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
-              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
-                <span className="text-xs font-bold text-gray-700">{t.union.member.stats.totalMale}</span>
-                <span className="text-sm font-bold text-blue-600">{displayedData.length > 0 ? displayedData.filter(item => item.nam).length.toLocaleString('vi-VN') : filteredData.filter(item => item.nam).length.toLocaleString('vi-VN')}</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-pink-500">
-                <span className="text-xs font-bold text-gray-700">{t.union.member.stats.totalFemale}</span>
-                <span className="text-sm font-bold text-pink-600">{displayedData.length > 0 ? displayedData.filter(item => item.nu).length.toLocaleString('vi-VN') : filteredData.filter(item => item.nu).length.toLocaleString('vi-VN')}</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-green-500">
-                <span className="text-xs font-bold text-gray-700">{t.union.member.stats.total}</span>
-                <span className="text-sm font-bold text-green-600">{displayedData.length > 0 ? displayedData.length.toLocaleString('vi-VN') : filteredData.length.toLocaleString('vi-VN')}</span>
-              </div>
-            </div>
-          </>
+          </div>
         )}
       </div>
+
+
+
+      {/* Footer / Pagination */}
+      {activeFilters.searchTrigger > 0 && (
+        <div className="shrink-0 px-4 py-1.5 bg-white border-t border-gray-200 flex items-center justify-between z-10">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 text-[13px] text-gray-500">
+              <Users size={14} />
+              <span>
+                {t.union.common.showing}{' '}
+                <strong className="text-gray-700">
+                  {filteredData.length > 0 ? Math.min((currentPage - 1) * pageSize + 1, filteredData.length) : 0}-
+                  {Math.min(currentPage * pageSize, filteredData.length)}
+                </strong>{' '}
+                {t.union.common.of} <strong className="text-gray-700">{filteredData.length}</strong>
+              </span>
+            </div>
+            <div className="h-4 w-px bg-gray-300" />
+            <div className="flex items-center gap-3 text-[12px]">
+              <span className="text-blue-600 font-medium">{t.union.member.stats.totalMale} <strong className="text-blue-700">{stats.male.toLocaleString()}</strong></span>
+              <span className="text-pink-600 font-medium">{t.union.member.stats.totalFemale} <strong className="text-pink-700">{stats.female.toLocaleString()}</strong></span>
+            </div>
+          </div>
+
+          <Pagination
+            current={currentPage}
+            pageSize={pageSize}
+            total={filteredData.length}
+            pageSizeOptions={['50', '100', '200', '500']}
+            showSizeChanger
+            size="small"
+            onChange={(p, s) => { setCurrentPage(p); setPageSize(s); }}
+            className="custom-pagination"
+          />
+        </div>
+      )}
 
       <EditUnionMemberDialog
         open={showEditModal}
         onOpenChange={setShowEditModal}
         memberData={selectedMember}
-        onSuccess={(updatedMember: any) => {
-          if (updatedMember) {
-            // Update local cache
-            const queryKey = startDate && endDate
-              ? ['unionMembers', 'byDate', startDate, endDate]
-              : ['unionMembers', 'all']
-
-            queryClient.setQueryData(queryKey, (oldData: any[]) => {
-              if (!oldData) return [updatedMember]
-              return oldData.map(item => item.person_ID === updatedMember.person_ID ? updatedMember : item)
-            })
-
-            // Update Grid Row
-            if (gridRef.current) {
-              gridRef.current.applyTransaction({ update: [updatedMember] })
-            }
-
-            // Update displayedData if needed
-            setDisplayedData(prev => prev.map(item => item.person_ID === updatedMember.person_ID ? updatedMember : item))
-          } else {
-            refetch()
-          }
-          setSelectedMember(null)
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['unionMembers'] })
+          message.success(t.union.member.dialog.successUpdate)
+          handleSearch()
         }}
       />
-    </>
+
+      {/* Photo Modal */}
+      <Modal
+        open={showPhotoModal}
+        onCancel={() => setShowPhotoModal(false)}
+        footer={null}
+        centered
+        width={420}
+        destroyOnClose
+        title={
+          <div className="flex items-center gap-2">
+            <Camera size={18} className="text-emerald-600" />
+            <span className="text-[14px] font-semibold">Hình nhân viên</span>
+          </div>
+        }
+      >
+        {photoMember && (
+          <div className="flex flex-col items-center py-4">
+            <div className="mb-4 text-center">
+              <div className="text-[15px] font-bold text-gray-800">{photoMember.personName}</div>
+              <div className="text-[12px] text-gray-500">Số thẻ: {photoMember.personId}</div>
+              {photoMember.departmentCurrent && (
+                <div className="text-[11px] text-gray-400 mt-0.5">{photoMember.departmentCurrent}</div>
+              )}
+            </div>
+            {!photoError ? (
+              <div className="rounded-xl overflow-hidden border border-gray-200 shadow-sm bg-gray-50">
+                <img
+                  src={`${PHOTO_BASE_URL}/${photoMember.personId}.jpg`}
+                  alt={photoMember.personName}
+                  style={{ maxWidth: 350, maxHeight: 450, objectFit: 'contain' }}
+                  onError={() => setPhotoError(true)}
+                />
+              </div>
+            ) : (
+              <div className="w-[250px] h-[300px] rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 flex flex-col items-center justify-center gap-2">
+                <Camera size={48} className="text-gray-300" />
+                <span className="text-[13px] text-gray-400 font-medium">Không tìm thấy hình</span>
+                <span className="text-[11px] text-gray-300">{photoMember.personId}.jpg</span>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
+    </div>
   )
 })
 

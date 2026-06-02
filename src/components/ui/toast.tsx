@@ -1,4 +1,4 @@
-import * as React from "react"
+﻿import * as React from "react"
 import * as ToastPrimitives from "@radix-ui/react-toast"
 import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
@@ -23,7 +23,7 @@ const toastVariants = cva(
         variants: {
             variant: {
                 default: "border-gray-300 bg-white text-gray-900 shadow-gray-300/60",
-                destructive: "border-red-400 bg-gradient-to-br from-red-100 via-red-50 to-rose-100 text-red-800 shadow-red-300/50",
+                destructive: "border-red-400 bg-gradient-to-br from-red-100 via-red-50 to-blue-100 text-red-800 shadow-red-300/50",
                 success: "border-emerald-400 bg-gradient-to-br from-emerald-100 via-green-50 to-teal-100 text-emerald-800 shadow-emerald-300/50",
             },
         },
@@ -56,7 +56,7 @@ const Toast = React.forwardRef<
             <div className="h-1.5 w-full bg-gray-200 overflow-hidden">
                 <div
                     className={`h-full origin-left animate-progress ${variant === 'destructive'
-                        ? 'bg-gradient-to-r from-red-500 to-rose-600'
+                        ? 'bg-gradient-to-r from-red-500 to-blue-600'
                         : variant === 'success'
                             ? 'bg-gradient-to-r from-emerald-500 to-green-600'
                             : 'bg-gradient-to-r from-blue-500 to-indigo-600'
@@ -96,7 +96,7 @@ const ToastClose = React.forwardRef<
     const getCloseLabel = () => {
         if (typeof window !== 'undefined') {
             const lang = localStorage.getItem('language') || 'vi'
-            return lang === 'vi' ? 'Đóng' : 'Close'
+            return lang === 'vi' ? 'ÄÃ³ng' : 'Close'
         }
         return 'Close'
     }

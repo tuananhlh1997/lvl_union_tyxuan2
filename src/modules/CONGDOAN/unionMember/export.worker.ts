@@ -53,8 +53,8 @@ self.onmessage = async (event) => {
         // Format date fields
         if (col.field?.includes('date') || col.field?.includes('Date') || 
             col.field?.includes('Day') || col.field?.includes('birthday') ||
-            col.field === 'ngayVaoDoan' || col.field === 'ngayThoiViec' || 
-            col.field === 'ngayVaoDang') {
+            col.field === 'dateJoinUnion' || col.field === 'retiredDate' || 
+            col.field === 'dateJoinParty') {
           if (value) {
             const date = new Date(value)
             if (!isNaN(date.getTime())) {
@@ -69,7 +69,7 @@ self.onmessage = async (event) => {
         }
         
         // Format boolean fields (checkbox)
-        if (col.field === 'nam' || col.field === 'nu' || col.field === 'thoiViec') {
+        if (col.field === 'genderMale' || col.field === 'genderFemale' || col.field === 'isRetired') {
           value = value ? '✕' : ''
         }
         

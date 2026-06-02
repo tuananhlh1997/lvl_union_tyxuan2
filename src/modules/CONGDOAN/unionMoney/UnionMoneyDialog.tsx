@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Dialog, DialogContent, DialogTitle, VisuallyHidden } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
+import { useEffect } from 'react'
+import { Form, InputNumber, App } from 'antd'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import CDDrawer from '../shared/CDDrawer'
 
 interface UnionMoneyDialogProps {
     open: boolean
@@ -26,27 +26,21 @@ export default function UnionMoneyDialog({
     isLoading
 }: UnionMoneyDialogProps) {
     const { t } = useLanguage()
-    const [money, setMoney] = useState('0')
-    const [otherMoney, setOtherMoney] = useState('0')
-    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+    const [form] = Form.useForm()
 
     useEffect(() => {
         if (open) {
-            setMoney(String(initialData.money || 0))
-            setOtherMoney(String(initialData.otherMoney || 0))
-            setFieldErrors({})
+            form.setFieldsValue({
+                money: initialData.money || 0,
+                otherMoney: initialData.otherMoney || 0
+            })
         }
-    }, [open, initialData])
+    }, [open, initialData, form])
 
     const handleSubmit = () => {
-        const errors: Record<string, string> = {}
-        if (!money) errors.money = t.union.money.messages.enterUnionMoney
-        if (!otherMoney) errors.otherMoney = t.union.money.messages.enterOtherMoney
-        setFieldErrors(errors)
-
-        if (Object.keys(errors).length === 0) {
-            onSubmit({ money, otherMoney })
-        }
+        form.validateFields().then((values) => {
+            onSubmit({ money: String(values.money || 0), otherMoney: String(values.otherMoney || 0) })
+        })
     }
 
     const title = mode === 'add'
@@ -54,86 +48,61 @@ export default function UnionMoneyDialog({
         : `${t.union.money.dialog.updateTitle} ${initialData.personName || ''}`
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-[400px] p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
-                <VisuallyHidden><DialogTitle>{title}</DialogTitle></VisuallyHidden>
-                {/* Header - Compact */}
-                <div className="flex items-center justify-between px-4 py-2.5 bg-red-600">
-                    <span className="text-sm font-medium text-white truncate max-w-[300px]" title={title}>{title}</span>
-                    <button onClick={() => onOpenChange(false)} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
-                </div>
-
-                {/* Content */}
-                <div className="p-3">
-                    <div className="space-y-3">
-                        {initialData.message && (
-                            <div className={`p-2 rounded text-xs ${mode === 'add'
-                                ? 'bg-green-50 text-green-800 border border-green-200'
-                                : 'bg-red-50 text-red-800 border border-red-200'
-                                }`}>
-                                {initialData.message}
-                            </div>
-                        )}
-
-                        <div>
-                            <label className="text-xs font-semibold text-gray-700 block mb-1">{t.union.money.labels.unionMoney} <span className="text-red-500">*</span></label>
-                            <input
-                                type="number"
-                                placeholder="0"
-                                value={money}
-                                onChange={(e) => {
-                                    setMoney(e.target.value)
-                                    if (fieldErrors.money) setFieldErrors({ ...fieldErrors, money: '' })
-                                }}
-                                className={`w-full px-2.5 py-1.5 border rounded text-xs transition-all focus:outline-none focus:ring-1 ${fieldErrors.money
-                                    ? 'border-red-500 focus:ring-red-500 bg-red-50'
-                                    : 'border-gray-300 focus:ring-red-300 focus:border-red-400'
-                                    }`}
-                            />
-                            {fieldErrors.money && <p className="text-red-500 text-[10px] mt-0.5 ml-0.5">{fieldErrors.money}</p>}
-                        </div>
-
-                        <div>
-                            <label className="text-xs font-semibold text-gray-700 block mb-1">{t.union.money.labels.otherMoney} <span className="text-red-500">*</span></label>
-                            <input
-                                type="number"
-                                placeholder="0"
-                                value={otherMoney}
-                                onChange={(e) => {
-                                    setOtherMoney(e.target.value)
-                                    if (fieldErrors.otherMoney) setFieldErrors({ ...fieldErrors, otherMoney: '' })
-                                }}
-                                className={`w-full px-2.5 py-1.5 border rounded text-xs transition-all focus:outline-none focus:ring-1 ${fieldErrors.otherMoney
-                                    ? 'border-red-500 focus:ring-red-500 bg-red-50'
-                                    : 'border-gray-300 focus:ring-red-300 focus:border-red-400'
-                                    }`}
-                            />
-                            {fieldErrors.otherMoney && <p className="text-red-500 text-[10px] mt-0.5 ml-0.5">{fieldErrors.otherMoney}</p>}
-                        </div>
+        <CDDrawer
+            open={open}
+            onClose={() => onOpenChange(false)}
+            title={title}
+            cancelText={t.union.common.cancel}
+            submitText={isLoading ? t.union.common.processing : t.union.common.confirm}
+            loading={isLoading}
+            onSubmit={handleSubmit}
+            width={400}
+        >
+            <Form
+                form={form}
+                layout="vertical"
+                className="cd-drawer-form"
+                requiredMark={false}
+            >
+                {initialData.message && (
+                    <div className="mb-4 text-[13px] text-gray-500 leading-relaxed">
+                        {initialData.message}
                     </div>
-                </div>
+                )}
 
-                {/* Footer - Compact */}
-                <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onOpenChange(false)}
-                        className="h-7 px-3 text-xs"
-                        disabled={isLoading}
+                <div className="space-y-4">
+                    <Form.Item
+                        name="money"
+                        label={<span className="text-[12px] font-semibold text-gray-600">{t.union.money.labels.unionMoney} <span className="text-red-500">*</span></span>}
+                        rules={[{ required: true, message: t.union.money.messages.enterUnionMoney }]}
                     >
-                        {t.union.common.cancel}
-                    </Button>
-                    <Button
-                        size="sm"
-                        onClick={handleSubmit}
-                        disabled={isLoading}
-                        className="h-7 px-3 text-xs !bg-red-600 hover:!bg-red-700 !text-white"
+                        <InputNumber
+                            placeholder="0"
+                            className="w-full h-9 text-[13px]"
+                            formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                            parser={(value) => value?.replace(/,/g, '') as any}
+                            min={0}
+                            controls={false}
+                        />
+                    </Form.Item>
+
+                    <Form.Item
+                        name="otherMoney"
+                        label={<span className="text-[12px] font-semibold text-gray-600">{t.union.money.labels.otherMoney} <span className="text-red-500">*</span></span>}
+                        rules={[{ required: true, message: t.union.money.messages.enterOtherMoney }]}
                     >
-                        {isLoading ? t.union.common.processing : t.union.common.confirm}
-                    </Button>
+                        <InputNumber
+                            placeholder="0"
+                            className="w-full h-9 text-[13px]"
+                            formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                            parser={(value) => value?.replace(/,/g, '') as any}
+                            min={0}
+                            controls={false}
+                        />
+                    </Form.Item>
                 </div>
-            </DialogContent>
-        </Dialog>
+            </Form>
+        </CDDrawer>
     )
 }
+

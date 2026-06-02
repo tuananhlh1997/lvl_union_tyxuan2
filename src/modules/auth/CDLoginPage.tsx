@@ -1,309 +1,299 @@
-import { useState, useRef, useEffect } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import ChangePasswordModal from './ChangePasswordModal'
+import React, { useState, useRef, useEffect, memo, lazy, Suspense } from 'react'
+import { useSearchParams, useNavigate } from 'react-router-dom'
+import { Form, Input, Button, Checkbox, App, Typography, Card, Space, Spin, Dropdown, Tooltip } from 'antd'
+import { UserOutlined, LockOutlined, ArrowRightOutlined } from '@ant-design/icons'
+const ChangePasswordModal = lazy(() => import('./ChangePasswordModal'))
 import { useLanguage } from '@/shared/i18n/useLanguage'
 import { APP_VERSION } from '@/config/appVersion'
 import { useAuthStore } from './authStore'
 import { useAuth } from './hooks'
-import cdLogoImage from '@/assets/images/cdlogo.jpg'
+import cdLogoImage from '@/assets/images/cdlogo.png'
+import './CDLoginPage.css'
+
+const { Text } = Typography
+
+const FlagIcon = memo(({ code, width = 20 }: { code: string; width?: number }) => {
+  if (code === 'vi') {
+    return (
+      <svg width={width} viewBox="0 0 900 600" xmlns="http://www.w3.org/2000/svg">
+        <rect fill="#da251d" width="900" height="600" />
+        <polygon fill="#ffcd00" points="450,113 487,226 606,226 510,296 547,409 450,339 353,409 390,296 294,226 413,226" />
+      </svg>
+    )
+  }
+  return (
+    <svg width={width} viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
+      <path fill="#012169" d="M0 0h64v32H0z" />
+      <path stroke="#FFF" strokeWidth="6.4" d="M0 0l64 32M64 0L0 32" />
+      <path stroke="#C8102E" strokeWidth="4.2" d="M0 0l64 32M64 0L0 32" />
+      <path stroke="#FFF" strokeWidth="10.6" d="M32 0v32M0 16h64" />
+      <path stroke="#C8102E" strokeWidth="6.4" d="M32 0v32M0 16h64" />
+    </svg>
+  )
+})
 
 export default function CDLoginPage() {
-  const setAuth = useAuthStore((s) => s.setAuth)
   const setSystemType = useAuthStore((s) => s.setSystemType)
   const setIsAutoLogin = useAuthStore((s) => s.setIsAutoLogin)
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
   const { language, changeLanguage, t } = useLanguage()
-  const location = useLocation()
   const { login, isLoggingIn, loginError } = useAuth()
+  const { message } = App.useApp()
+  const navigate = useNavigate()
+
   const [loading, setLoading] = useState(false)
-  const [user_ID, setUser_ID] = useState('')
-  const [password, setPassword] = useState('')
-  const [rememberMe, setRememberMe] = useState(false)
-  const [error, setError] = useState('')
   const [showChangePassword, setShowChangePassword] = useState(false)
-  const userInputRef = useRef<HTMLInputElement>(null)
+  const [isSignUpMode, setIsSignUpMode] = useState(false)
   const [searchParams] = useSearchParams()
   const lastProcessedId = useRef<string | null>(null)
+  const [form] = Form.useForm()
 
-  // Initialize loading state if ID param is present
   const [isProcessingAutoLogin, setIsProcessingAutoLogin] = useState(() => {
     return !!new URLSearchParams(window.location.search).get('ID')
-  });
+  })
 
-  // Auto Login Logic via ID param
   useEffect(() => {
     const idParam = searchParams.get('ID')
-
-    // Attempt login if ID exists and hasn't been processed
-    // REMOVED !isAuthenticated to allow Force Switch
     if (idParam && lastProcessedId.current !== idParam) {
       lastProcessedId.current = idParam
       setIsProcessingAutoLogin(true)
 
       const performAutoLogin = async () => {
         try {
-          // Base64 decode
           const decoded = atob(idParam)
           const json = JSON.parse(decoded)
 
           if (json.userid && json.password) {
-            setUser_ID(json.userid)
-            setPassword(json.password)
-
-            await login({ user_ID: json.userid, password: json.password })
+            form.setFieldsValue({ userId: json.userid, password: json.password })
+            await login({ userId: json.userid, password: json.password })
             await setSystemType('CD')
             setIsAutoLogin(true)
             changeLanguage('en')
-
-            if (rememberMe) {
-              localStorage.setItem('rememberMeCD', json.userid)
-            }
-
-            // Success handling: Set session marker & redirect
             sessionStorage.setItem('hr_session_active', 'true')
-            window.location.href = '/CD/loading'
+            message.success(t.auth.loginSuccess)
+            navigate('/home', { replace: true })
           } else {
-            // Invalid structure
-            setError("Lỗi dữ liệu")
+            message.error(t.auth.dataError)
             setIsProcessingAutoLogin(false)
           }
         } catch (e) {
-          console.error("Auto login failed", e)
           setIsProcessingAutoLogin(false)
-          setError("ERROR")
+          message.error(t.auth.error)
         }
       }
-
       performAutoLogin()
     } else if (!idParam) {
       setIsProcessingAutoLogin(false)
     }
-  }, [searchParams, login, setSystemType, rememberMe])
+  }, [searchParams, login, setSystemType, form, changeLanguage, setIsAutoLogin, message])
 
   useEffect(() => {
-    // Redirect ONLY if not processing auto login
     if (isAuthenticated && !isProcessingAutoLogin && !searchParams.get('ID')) {
-      window.location.href = '/CD'
+      navigate('/home', { replace: true })
     }
-  }, [isAuthenticated, isProcessingAutoLogin, searchParams])
+  }, [isAuthenticated, isProcessingAutoLogin, searchParams, navigate])
 
   useEffect(() => {
     const saved = localStorage.getItem('rememberMeCD')
     if (saved) {
-      setUser_ID(saved)
-      setRememberMe(true)
+      form.setFieldsValue({ userId: saved, rememberMe: true })
     }
-    userInputRef.current?.focus()
-  }, [])
-
-  useEffect(() => {
-    if (error) {
-      const timer = setTimeout(() => setError(''), 2000)
-      return () => clearTimeout(timer)
-    }
-  }, [error])
+  }, [form])
 
   useEffect(() => {
     if (loginError) {
-      const isNetworkError = !loginError.response
-      let errorMsg = t.auth.loginError
-
-      if (isNetworkError) {
-        errorMsg = t.auth.networkError
-      } else if (loginError.response?.status >= 500) {
-        errorMsg = t.auth.serverError
-      } else {
-        errorMsg = loginError.response?.data?.messageVi || loginError.response?.data?.message || loginError.message || t.auth.loginError
-      }
-      setError(errorMsg)
+      message.error(loginError.response?.data?.messageVi || loginError.response?.data?.message || t.auth.loginError)
       setIsProcessingAutoLogin(false)
     }
-  }, [loginError, t.auth.loginError, t.auth.networkError, t.auth.serverError])
+  }, [loginError, t.auth.loginError, message])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-
-    if (!user_ID.trim()) {
-      setError(t.auth.emptyUsername)
-      return
-    }
-
-    if (!password) {
-      setError(t.auth.emptyPassword)
-      return
-    }
-
+  const onFinish = async (values: any) => {
     try {
       setLoading(true)
-
-      await login({ user_ID, password })
+      await login({ userId: values.userId, password: values.password })
       await setSystemType('CD')
 
-      if (rememberMe) {
-        localStorage.setItem('rememberMeCD', user_ID)
+      if (values.rememberMe) {
+        localStorage.setItem('rememberMeCD', values.userId)
       } else {
         localStorage.removeItem('rememberMeCD')
       }
 
-      // Set session marker for current browser session
       sessionStorage.setItem('hr_session_active', 'true')
+      message.success(t.auth.loginSuccess)
 
-      window.location.href = '/CD/loading'
+      navigate('/home', { replace: true })
     } catch (err: any) {
-      const isNetworkError = !err.response
-      let errorMsg = t.auth.loginError
-
-      if (isNetworkError) {
-        errorMsg = t.auth.networkError
-      } else if (err.response?.status >= 500) {
-        errorMsg = t.auth.serverError
-      } else {
-        errorMsg = err.response?.data?.messageVi || err.response?.data?.message || err.message || t.auth.loginError
-      }
-      setError(errorMsg)
+      message.error(err.response?.data?.messageVi || err.response?.data?.message || t.auth.loginError)
     } finally {
       setLoading(false)
     }
   }
 
-  // Show only loader if processing auto login
+  const toggleMode = () => setIsSignUpMode(!isSignUpMode)
+
   if (isProcessingAutoLogin) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="flex flex-col items-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mb-4"></div>
-          <p className="text-gray-500">{t.auth.autoLogin}</p>
+        <div className="flex flex-col items-center gap-2">
+          <Spin size="large" />
+          <Text type="secondary">{t.auth.autoLogin}</Text>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-gradient-to-br from-red-50 via-white to-orange-50">
-      <div className="absolute top-0 right-0 w-96 h-96 bg-red-100 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
-      <div className="absolute bottom-0 left-0 w-96 h-96 bg-orange-100 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
-
-      {/* Version Info */}
-      <div className="absolute bottom-2 right-4 text-xs text-gray-400 z-10">
-        {APP_VERSION.fullText}
+    <div className="login-page-wrapper">
+      <div className="login-lang-switcher">
+        <Tooltip title={language === 'vi' ? t.auth.languageEn : t.auth.languageVi}>
+          <div
+            onClick={() => changeLanguage(language === 'vi' ? 'en' : 'vi')}
+            className="flex items-center cursor-pointer p-2 rounded-lg hover:bg-white/20 transition-all duration-200 backdrop-blur-sm"
+          >
+            <FlagIcon code={language} width={24} />
+          </div>
+        </Tooltip>
       </div>
 
-      <div className="w-full relative z-10" style={{ maxWidth: '720px', margin: '0 auto' }}>
-        <div className="flex rounded-2xl shadow-xl overflow-hidden bg-white">
-          <div className="w-full lg:w-1/2 p-4 lg:p-6 relative">
-            <div className="hidden lg:block absolute right-0 top-1/4 bottom-1/4 w-px border-r border-gray-200"></div>
+      <div className={`login-container ${isSignUpMode ? 'sign-up-mode' : ''}`}>
+        <div className="forms-container">
+          <div className="signin-signup">
 
-            <div className="mb-6 flex items-center justify-between">
-              <h1 className="text-xl font-bold text-gray-900">{t.auth.cdSystemTitle}</h1>
+            {/* SIGN IN FORM */}
+            <Card className="sign-in-form auth-panel-wrapper shadow-2xl border-none">
+              <Form
+                form={form}
+                layout="vertical"
+                onFinish={onFinish}
+                className="w-full"
+                requiredMark={false}
+              >
+                <div className="mb-4">
+                  <h2 className="text-2xl font-bold text-gray-800 mb-1">{t.auth.cdSystemTitle}</h2>
+                  <p className="text-gray-500 text-sm">{t.auth.subtitle}</p>
+                </div>
 
-              <div className="flex gap-2 items-center">
-                <button
-                  onClick={() => changeLanguage('vi')}
-                  className={`px-2 py-1 text-xs rounded transition-colors duration-300 ${language === 'vi'
-                    ? 'bg-red-600 text-white'
-                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    }`}
+                <Form.Item
+                  label={<Text strong className="text-[11px] uppercase tracking-wider text-gray-600">{t.auth.username}</Text>}
+                  name="userId"
+                  rules={[{ required: true, message: t.auth.emptyUsername }]}
+                  className="mb-4"
                 >
-                  VI
-                </button>
-                <button
-                  onClick={() => changeLanguage('en')}
-                  className={`px-2 py-1 text-xs rounded transition-colors duration-300 ${language === 'en'
-                    ? 'bg-red-600 text-white'
-                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    }`}
-                >
-                  EN
-                </button>
-              </div>
-            </div>
-            <p className="text-sm mb-6 text-gray-600">{t.auth.subtitle}</p>
-
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium mb-1 text-gray-700">
-                  {t.auth.username}
-                </label>
-                <Input
-                  ref={userInputRef}
-                  autoComplete="off"
-                  type="text"
-                  placeholder={t.auth.usernamePlaceholder}
-                  value={user_ID}
-                  onChange={(e) => setUser_ID(e.target.value)}
-                  className="w-full bg-white border-gray-300 text-gray-900"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium mb-1 text-gray-700">
-                  {t.auth.password}
-                </label>
-                <Input
-                  autoComplete="new-password"
-                  type="password"
-                  placeholder={t.auth.passwordPlaceholder}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-white border-gray-300 text-gray-900"
-                />
-              </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded border-gray-300 accent-red-600 focus:outline-none focus:ring-0"
+                  <Input
+                    prefix={<UserOutlined className="text-gray-400" />}
+                    placeholder={t.auth.usernamePlaceholder}
+                    className="h-11 rounded-lg"
                   />
-                  <span className="ml-1 text-gray-600">{t.auth.rememberMe}</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowChangePassword(true)}
-                  className="text-red-600 hover:text-red-700"
+                </Form.Item>
+
+                <Form.Item
+                  label={<Text strong className="text-[11px] uppercase tracking-wider text-gray-600">{t.auth.password}</Text>}
+                  name="password"
+                  rules={[{ required: true, message: t.auth.emptyPassword }]}
+                  className="mb-4"
                 >
-                  {t.auth.changePassword}
-                </button>
+                  <Input.Password
+                    prefix={<LockOutlined className="text-gray-400" />}
+                    placeholder={t.auth.passwordPlaceholder}
+                    className="h-11 rounded-lg"
+                  />
+                </Form.Item>
+
+                <div className="flex items-center justify-between mb-4">
+                  <Form.Item name="rememberMe" valuePropName="checked" noStyle>
+                    <Checkbox className="text-xs">{t.auth.rememberMe}</Checkbox>
+                  </Form.Item>
+                  <Button type="link" onClick={() => setShowChangePassword(true)} className="p-0 h-auto text-xs text-blue-600 hover:text-blue-700">
+                    {t.auth.changePassword}
+                  </Button>
+                </div>
+
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  size="large"
+                  loading={loading}
+                  block
+                  icon={<ArrowRightOutlined />}
+                  iconPosition="end"
+                  className="h-11 rounded-lg bg-blue-600 border-blue-600 hover:!bg-blue-700 hover:!border-blue-700 font-bold uppercase tracking-widest text-xs"
+                >
+                  {loading ? t.auth.logging : t.auth.login}
+                </Button>
+              </Form>
+            </Card>
+
+            {/* INFO PANEL (REPLACES SIGN UP) */}
+            <Card className="sign-up-form auth-panel-wrapper shadow-2xl border-none text-center">
+              <div className="mb-6">
+                <h2 className="text-2xl font-bold text-gray-800 mb-2">{t.auth.itSupportTitle}</h2>
+                <p className="text-gray-500 text-sm">{t.auth.itSupportDesc}</p>
+              </div>
+
+              <div className="w-full p-4 bg-blue-50 rounded-xl border border-blue-100 flex flex-col items-center mb-6">
+                <h4 className="text-[10px] font-bold text-blue-700 uppercase tracking-widest mb-3">{t.auth.contactInfo}</h4>
+                <p className="text-sm text-gray-600 mb-1">{t.auth.hotline}: <span className="font-bold text-gray-900">354</span></p>
               </div>
 
               <Button
-                type="submit"
-                disabled={loading}
-                className="w-full !bg-red-600 hover:!bg-red-700 disabled:!bg-gray-400 h-9 text-sm !text-white"
+                type="primary"
+                size="large"
+                block
+                onClick={toggleMode}
+                className="h-11 rounded-lg bg-blue-600 border-blue-600 hover:!bg-blue-700 hover:!border-blue-700 font-bold uppercase tracking-widest text-xs"
               >
-                {loading ? t.auth.logging : t.auth.login}
+                {t.auth.backToLogin}
               </Button>
-            </form>
+            </Card>
+
+          </div>
+        </div>
+
+        <div className="login-panels-container">
+          <div className="login-panel left-panel">
+            <div className="content">
+              <div className="flex items-center gap-3 justify-center mb-6">
+                <img
+                  src={cdLogoImage}
+                  alt="CD Logo"
+                  style={{ width: 40, height: 40, objectFit: 'contain' }}
+                />
+                <span className="text-white text-sm font-bold tracking-[0.2em] uppercase">{t.auth.companyName}</span>
+              </div>
+              <h3 className="text-white font-bold">{t.home.welcomeMessage}</h3>
+              <p className="text-white opacity-80">{t.home.cdSystemName}</p>
+              <button className="btn-transparent" onClick={toggleMode}>
+                {t.auth.support}
+              </button>
+            </div>
           </div>
 
-          <div
-            className="hidden lg:flex lg:w-1/2 bg-white items-center justify-center p-8"
-          >
-            <img src={cdLogoImage} alt="CD Logo" className="h-48 w-auto object-contain" />
+          <div className="login-panel right-panel">
+            <div className="content">
+              <h3 className="text-white font-bold">{t.auth.needHelp}</h3>
+              <p className="text-white opacity-80">{t.auth.helpDesc}</p>
+              <button className="btn-transparent" onClick={toggleMode}>
+                {t.auth.login}
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {error && (
-        <div className={`fixed top-4 right-4 px-4 py-2 rounded-lg shadow-lg text-sm z-50 text-white ${error.includes('thành công') ? 'bg-green-500' : 'bg-red-500'}`}>
-          {error}
-        </div>
-      )}
+      <div className="fixed bottom-4 left-0 right-0 text-center pointer-events-none">
+        <Text className="text-[10px] text-gray-400 opacity-50">{APP_VERSION.fullText}</Text>
+      </div>
 
-      <ChangePasswordModal
-        isOpen={showChangePassword}
-        onClose={() => setShowChangePassword(false)}
-        onSuccess={() => {
-          setError(t.auth.changePasswordSuccess)
-          setTimeout(() => setError(''), 3000)
-        }}
-        loginUserInputRef={userInputRef}
-      />
+      <Suspense fallback={null}>
+        <ChangePasswordModal
+          isOpen={showChangePassword}
+          onClose={() => setShowChangePassword(false)}
+          onSuccess={() => {
+            message.success(t.auth.changePasswordSuccess)
+          }}
+        />
+      </Suspense>
     </div>
   )
 }

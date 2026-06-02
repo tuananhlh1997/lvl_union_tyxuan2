@@ -37,9 +37,9 @@ export default function ProgramPage() {
   const [softwareFilter, setSoftwareFilter] = useSessionStorage('program_softwareFilter', 'HR')
   const ITEMS_PER_PAGE = 50
 
-  const canAdd = permissions?.can_Add ?? false
-  const canEdit = permissions?.can_Edit ?? false
-  const canDelete = permissions?.can_Delete ?? false
+  const canAdd = permissions?.canAdd ?? false
+  const canEdit = permissions?.canEdit ?? false
+  const canDelete = permissions?.canDelete ?? false
 
   useEffect(() => {
     const handleClickOutside = () => setContextMenu(null)
@@ -48,7 +48,7 @@ export default function ProgramPage() {
   }, [])
 
   const handleDelete = (menu: WebMenu) => {
-    const hasChildren = menus.some(m => m.parent_ID === menu.menu_ID)
+    const hasChildren = menus.some(m => m.parentId === menu.menuId)
     if (hasChildren) {
       toast({
         title: t.program.error,
@@ -80,13 +80,13 @@ export default function ProgramPage() {
       cellClass: 'ag-center-aligned',
       headerClass: 'ag-center-aligned',
       cellRenderer: (params: any) => {
-        const hasChildren = menus.some(m => m.parent_ID === params.data.menu_ID)
+        const hasChildren = menus.some(m => m.parentId === params.data.menuId)
         const isDeleteDisabled = !canDelete || hasChildren
 
         return (
           <div className="flex gap-1 justify-center items-center">
             <button
-              onClick={() => handleAddChild(params.data.menu_ID)}
+              onClick={() => handleAddChild(params.data.menuId)}
               className="p-1 rounded hover:bg-blue-100"
               title={t.program.add}
               disabled={!canAdd}
@@ -120,44 +120,44 @@ export default function ProgramPage() {
       },
     },
     {
-      field: 'menu_ID',
+      field: 'menuId' as any,
       headerName: t.program.programCode,
       width: 150,
       pinned: 'left',
       filter: true,
       cellClass: (params: any) => {
-        const hasChildren = params.data.menu_Level === 1 && menus.some(m => m.parent_ID === params.data.menu_ID)
+        const hasChildren = params.data.menuLevel === 1 && menus.some(m => m.parentId === params.data.menuId)
         return hasChildren ? 'font-bold text-red-700' : ''
       }
     },
     {
-      field: 'menu_Name',
+      field: 'menuName' as any,
       headerName: t.program.programName,
       width: 250,
       pinned: 'left',
       filter: true,
       cellClass: (params: any) => {
-        const hasChildren = params.data.menu_Level === 1 && menus.some(m => m.parent_ID === params.data.menu_ID)
+        const hasChildren = params.data.menuLevel === 1 && menus.some(m => m.parentId === params.data.menuId)
         return hasChildren ? 'font-bold text-red-700' : ''
       }
     },
     {
-      field: 'menu_Name_EN',
+      field: 'menuNameEn' as any,
       headerName: 'Tên EN',
       width: 250,
       filter: true,
       cellClass: (params: any) => {
-        const hasChildren = params.data.menu_Level === 1 && menus.some(m => m.parent_ID === params.data.menu_ID)
+        const hasChildren = params.data.menuLevel === 1 && menus.some(m => m.parentId === params.data.menuId)
         return hasChildren ? 'font-bold text-red-700' : ''
       }
     },
     {
-      field: 'menu_Level',
+      field: 'menuLevel' as any,
       headerName: t.program.level,
       width: 100,
       filter: true,
       cellClass: (params: any) => {
-        const hasChildren = params.data.menu_Level === 1 && menus.some(m => m.parent_ID === params.data.menu_ID)
+        const hasChildren = params.data.menuLevel === 1 && menus.some(m => m.parentId === params.data.menuId)
         return hasChildren ? 'font-bold text-red-700' : ''
       }
     },
@@ -168,17 +168,17 @@ export default function ProgramPage() {
       filter: true,
       valueFormatter: (params: any) => params.value || '-',
       cellClass: (params: any) => {
-        const hasChildren = params.data.menu_Level === 1 && menus.some(m => m.parent_ID === params.data.menu_ID)
+        const hasChildren = params.data.menuLevel === 1 && menus.some(m => m.parentId === params.data.menuId)
         return hasChildren ? 'font-bold text-red-700' : ''
       }
     },
     {
-      field: 'is_Active',
+      field: 'isActive' as any,
       headerName: t.program.status,
       width: 120,
       filter: true,
       cellRenderer: (params: any) => {
-        const hasChildren = params.data.menu_Level === 1 && menus.some(m => m.parent_ID === params.data.menu_ID)
+        const hasChildren = params.data.menuLevel === 1 && menus.some(m => m.parentId === params.data.menuId)
         return (
           <span className={`px-1.5 py-0.5 rounded text-xs ${hasChildren ? 'font-bold' : 'font-semibold'} ${params.value ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
             {params.value ? t.program.active : t.program.inactive}
@@ -193,7 +193,7 @@ export default function ProgramPage() {
       filter: true,
       valueFormatter: (params: any) => params.value || '-',
       cellClass: (params: any) => {
-        const hasChildren = params.data.menu_Level === 1 && menus.some(m => m.parent_ID === params.data.menu_ID)
+        const hasChildren = params.data.menuLevel === 1 && menus.some(m => m.parentId === params.data.menuId)
         return hasChildren ? 'font-bold text-red-700' : ''
       }
     },
@@ -201,8 +201,8 @@ export default function ProgramPage() {
 
   const filteredMenus = useMemo(() => {
     const filtered = menus.filter(menu =>
-      (menu.menu_ID.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        menu.menu_Name.toLowerCase().includes(searchTerm.toLowerCase())) &&
+      (menu.menuId.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        menu.menuName.toLowerCase().includes(searchTerm.toLowerCase())) &&
       menu.software === softwareFilter
     )
 
@@ -212,20 +212,20 @@ export default function ProgramPage() {
 
     const addMenuWithChildren = (parentId: string | null) => {
       const children = filtered.filter(m => {
-        if (visited.has(m.menu_ID)) return false
+        if (visited.has(m.menuId)) return false
         if (parentId === null) {
-          return m.parent_ID === null || m.parent_ID === m.menu_ID
+          return m.parentId === null || m.parentId === m.menuId
         }
-        return m.parent_ID === parentId
+        return m.parentId === parentId
       }).sort((a, b) => {
-        const orderDiff = a.sort_Order - b.sort_Order
-        return orderDiff !== 0 ? orderDiff : a.menu_ID.localeCompare(b.menu_ID)
+        const orderDiff = a.sortOrder - b.sortOrder
+        return orderDiff !== 0 ? orderDiff : a.menuId.localeCompare(b.menuId)
       })
 
       children.forEach(menu => {
-        visited.add(menu.menu_ID)
+        visited.add(menu.menuId)
         sortedMenus.push(menu)
-        addMenuWithChildren(menu.menu_ID)
+        addMenuWithChildren(menu.menuId)
       })
     }
 
@@ -310,7 +310,7 @@ export default function ProgramPage() {
               columnDefs={columns}
               paginationPageSize={ITEMS_PER_PAGE}
               getRowClass={(params: any) => {
-                const hasChildren = params.data.menu_Level === 1 && menus.some(m => m.parent_ID === params.data.menu_ID)
+                const hasChildren = params.data.menuLevel === 1 && menus.some(m => m.parentId === params.data.menuId)
                 return hasChildren ? 'parent-menu-row' : ''
               }}
             />

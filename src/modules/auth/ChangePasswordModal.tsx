@@ -1,136 +1,112 @@
-import { useState, useEffect, useRef } from 'react'
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { useState, useEffect } from 'react'
+import { Modal, Form, Input, Button, App } from 'antd'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import { LockOutlined, UserOutlined } from '@ant-design/icons'
 
 interface ChangePasswordModalProps {
   isOpen: boolean
   onClose: () => void
   onSuccess: () => void
-  loginUserInputRef?: React.RefObject<HTMLInputElement | null>
+  loginUserInputRef?: React.RefObject<any>
 }
 
 export default function ChangePasswordModal({ isOpen, onClose, onSuccess, loginUserInputRef }: ChangePasswordModalProps) {
   const { t } = useLanguage()
-  const [data, setData] = useState({
-    user_ID: '',
-    currentPassword: '',
-    newPassword: '',
-  })
-  const [error, setError] = useState('')
+  const { message } = App.useApp()
   const [loading, setLoading] = useState(false)
-  const userInputRef = useRef<HTMLInputElement>(null)
+  const [form] = Form.useForm()
 
   useEffect(() => {
     if (isOpen) {
-      setData({ user_ID: '', currentPassword: '', newPassword: '' })
-      setError('')
-      userInputRef.current?.focus()
+      form.resetFields()
     }
-  }, [isOpen])
+  }, [isOpen, form])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-
-    if (!data.user_ID || !data.currentPassword || !data.newPassword) {
-      setError(t.auth.fillAllFields)
-      return
-    }
-
-    setLoading(true)
+  const handleSubmit = async () => {
     try {
-      // await changePasswordApi(data)
-      setData({ user_ID: '', currentPassword: '', newPassword: '' })
-      onSuccess()
-      onClose()
+      const values = await form.validateFields()
+      setLoading(true)
+      
+      // await changePasswordApi(values)
+      // Giả lập thành công vì API chưa có hoặc đang comment
+      setTimeout(() => {
+        setLoading(false)
+        onSuccess()
+        onClose()
+      }, 500)
+      
     } catch (err: any) {
-      setError(err.response?.data?.messageVi || t.auth.changePasswordFailed)
-    } finally {
+      const errorMsg = err.response?.data?.messageVi || t.auth.changePasswordFailed
+      message.error(errorMsg)
       setLoading(false)
     }
   }
 
   return (
-    <Dialog open={isOpen}>
-      <DialogContent 
-        className="sm:max-w-sm p-4"
-        onEscapeKeyDown={() => onClose()}
+    <Modal
+      title={<span className="text-lg font-bold text-blue-700">{t.auth.changePassword}</span>}
+      open={isOpen}
+      onCancel={() => {
+        onClose()
+        loginUserInputRef?.current?.focus()
+      }}
+      footer={[
+        <Button key="cancel" onClick={() => {
+          onClose()
+          loginUserInputRef?.current?.focus()
+        }}>
+          {t.auth.cancel}
+        </Button>,
+        <Button key="submit" type="primary" loading={loading} onClick={handleSubmit}>
+          {t.auth.changePassword}
+        </Button>
+      ]}
+      width={400}
+      centered
+      styles={{
+        header: { borderBottom: '1px solid #e0f2fe' },
+        body: { padding: '20px' }
+      }}
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        className="mt-4"
+        requiredMark={false}
       >
-        <DialogHeader className="pb-2">
-          <DialogTitle className="text-lg font-bold">{t.auth.changePassword}</DialogTitle>
-        </DialogHeader>
+        <Form.Item
+          label={t.auth.username}
+          name="userId"
+          rules={[{ required: true, message: t.auth.emptyUsername }]}
+        >
+          <Input 
+            prefix={<UserOutlined className="text-gray-400" />} 
+            placeholder={t.auth.usernamePlaceholder} 
+          />
+        </Form.Item>
 
-        {error && (
-          <div className="p-2 border rounded text-xs bg-red-50 border-red-200 text-red-700">
-            {error}
-          </div>
-        )}
+        <Form.Item
+          label={t.auth.currentPassword}
+          name="currentPassword"
+          rules={[{ required: true, message: t.auth.emptyPassword }]}
+        >
+          <Input.Password 
+            prefix={<LockOutlined className="text-gray-400" />} 
+            placeholder={t.auth.passwordPlaceholder} 
+          />
+        </Form.Item>
 
-        <div className="space-y-2.5">
-          <div>
-            <label className="text-sm font-medium block mb-1.5 text-gray-700">
-              {t.auth.username}
-            </label>
-            <Input
-              ref={userInputRef}
-              type="text"
-              placeholder={t.auth.usernamePlaceholder}
-              value={data.user_ID}
-              onChange={(e) => setData({ ...data, user_ID: e.target.value })}
-              className="w-full px-2.5 py-2 text-sm bg-white border-gray-300 text-gray-900"
-            />
-          </div>
-
-          <div>
-            <label className="text-sm font-medium block mb-1.5 text-gray-700">
-              {t.auth.currentPassword}
-            </label>
-            <Input
-              type="password"
-              placeholder={t.auth.passwordPlaceholder}
-              value={data.currentPassword}
-              onChange={(e) => setData({ ...data, currentPassword: e.target.value })}
-              className="w-full px-2.5 py-2 text-sm bg-white border-gray-300 text-gray-900"
-            />
-          </div>
-
-          <div>
-            <label className="text-sm font-medium block mb-1.5 text-gray-700">
-              {t.auth.newPassword}
-            </label>
-            <Input
-              type="password"
-              placeholder={t.auth.passwordPlaceholder}
-              value={data.newPassword}
-              onChange={(e) => setData({ ...data, newPassword: e.target.value })}
-              className="w-full px-2.5 py-2 text-sm bg-white border-gray-300 text-gray-900"
-            />
-          </div>
-        </div>
-
-        <DialogFooter className="gap-2 pt-4">
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => {
-              onClose()
-              loginUserInputRef?.current?.focus()
-            }}
-          >
-            {t.auth.cancel}
-          </Button>
-          <Button 
-            size="sm" 
-            onClick={handleSubmit} 
-            disabled={loading} 
-            className="!bg-blue-600 hover:!bg-blue-700 !text-white"
-          >
-            {loading ? 'Đang xử lý...' : t.auth.changePassword}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <Form.Item
+          label={t.auth.newPassword}
+          name="newPassword"
+          rules={[{ required: true, message: t.auth.fillAllFields }]}
+        >
+          <Input.Password 
+            prefix={<LockOutlined className="text-gray-400" />} 
+            placeholder={t.auth.passwordPlaceholder} 
+          />
+        </Form.Item>
+      </Form>
+    </Modal>
   )
 }

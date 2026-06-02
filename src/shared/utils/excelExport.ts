@@ -225,7 +225,7 @@ const addTableToSheet = (
   headerRow.values = headerTexts;
   headerRow.height = headerStyle.height!;
 
-  headerRow.eachCell((cell: any, colNumber: number) => {
+  headerRow.eachCell({ includeEmpty: true }, (cell: any, colNumber: number) => {
     if (headerStyle.font) cell.font = headerStyle.font as Font;
     if (headerStyle.alignment) cell.alignment = headerStyle.alignment as Alignment;
     if (headerStyle.fill) cell.fill = headerStyle.fill as Fill;
@@ -271,7 +271,7 @@ const addTableToSheet = (
       dataRow.values = rowData;
 
       // Apply cell styles
-      dataRow.eachCell((cell: any, colNumber: number) => {
+      dataRow.eachCell({ includeEmpty: true }, (cell: any, colNumber: number) => {
         const colConfig = columns[colNumber - 1];
 
         if (cellStyle.alignment) cell.alignment = cellStyle.alignment as Alignment;

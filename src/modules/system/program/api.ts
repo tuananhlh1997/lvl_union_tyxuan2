@@ -1,47 +1,49 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface WebMenu {
-  menu_ID: string
-  menu_Name: string
-  menu_Name_EN: string
-  parent_ID: string | null
+  menuId: string
+  menuName: string
+  menuNameEn: string
+  parentId: string | null
   path: string | null
   icon: string
-  menu_Level: number
-  sort_Order: number
+  menuLevel: number
+  sortOrder: number
   software: string
-  is_Active: boolean
+  isActive: boolean
 }
 
 export const getMenusApi = () =>
   axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: WebMenu[] }>('/WebMenu')
 
-export interface CreateMenuData {
-  menu_Name: string
-  menu_Name_EN: string
-  parent_ID: string | null
+export interface CreateMenuRequest {
+  menuName: string
+  menuNameEn: string
+  parentId: string | null
   path: string | null
   icon: string
-  sort_Order: number
+  menuLevel: number
+  sortOrder: number
   software: string
-  is_Active: boolean
+  isActive: boolean
 }
 
-export const createMenuApi = (data: CreateMenuData) =>
+export const createMenuApi = (data: CreateMenuRequest) =>
   axiosInstance.post('/WebMenu', data)
 
-export interface UpdateMenuData {
-  menu_Name: string
-  menu_Name_EN: string
-  parent_ID: string | null
+export interface UpdateMenuRequest {
+  menuName: string
+  menuNameEn: string
+  parentId: string | null
   path: string | null
   icon: string
-  sort_Order: number
+  menuLevel: number
+  sortOrder: number
   software: string
-  is_Active: boolean
+  isActive: boolean
 }
 
-export const updateMenuApi = (menuId: string, data: UpdateMenuData) =>
+export const updateMenuApi = (menuId: string, data: UpdateMenuRequest) =>
   axiosInstance.put(`/WebMenu/${menuId}`, data)
 
 export const deleteMenuApi = (menuId: string) =>

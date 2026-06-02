@@ -1,19 +1,19 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionChildWellStudying {
-  stt: number
-  person_Name: string
-  person_ID: string
-  department_Current: string
+  personName: string
+  personId: string
+  departmentCurrent: string
   zones: string
-  tenChongVo: string
-  sothe: string
-  tenCon: string
-  namSinh: number
-  lop: string
-  noiHoc: string | null
+  spouseName: string
+  childName: string
+  birthYear: number
+  class: string
+  place: string | null
   remark: string | null
-  relationship_STT: number
+  relationshipStt: number
+  orderPerson?: string
+  employeeCardId?: string
 }
 
 export const getUnionChildWellStudyingApi = (year?: string) => {
@@ -27,18 +27,18 @@ export const exportUnionChildWellStudyingExcelApi = (data: UnionChildWellStudyin
   })
 }
 
-export const createUnionChildWellStudyingApi = (payload: { person_Serial_Key: string; relationship_STT: number; year: string; class: string; place: string; remark: string; namSinh: number }) => {
+export const createUnionChildWellStudyingApi = (payload: { personSerialKey: string; relationshipStt: number; year: string; class: string; place: string; remark: string; birthYear: number }) => {
   return axiosInstance.post('/union/function/UnionChildWellStudying', payload)
 }
 
-export const updateUnionChildWellStudyingApi = (payload: { person_Serial_Key: string; relationship_STT: number; year: string; class: string; place: string; remark: string; namSinh: number }) => {
+export const updateUnionChildWellStudyingApi = (payload: { personSerialKey: string; relationshipStt: number; year: string; class: string; place: string; remark: string; birthYear: number }) => {
   return axiosInstance.put('/union/function/UnionChildWellStudying', payload)
 }
 
-export const deleteUnionChildWellStudyingApi = (payload: { person_Serial_Key: string; relationship_STT: number; year: string }) => {
+export const deleteUnionChildWellStudyingApi = (payload: { personSerialKey: string; relationshipStt: number; year: string }) => {
   return axiosInstance.delete('/union/function/UnionChildWellStudying', { data: payload })
 }
 
 export const getChildInfoApi = (personSerialKey: string) => {
-  return axiosInstance.get<{ success: boolean; data: Array<{ relationship_STT: number; relationship_Name: string }> }>(`/union/function/UnionChildWellStudying/child-info/${personSerialKey}`)
+  return axiosInstance.get<{ success: boolean; data: Array<{ relationshipStt: number; relationshipName: string; birthYear: number }> }>(`/union/function/UnionChildWellStudying/child-info/${personSerialKey}`)
 }

@@ -1,59 +1,66 @@
 import { axiosInstance } from "@/shared/axios"
 
 export interface MenuPermission {
-  menu_ID: string
-  menu_Name: string
-  can_View: boolean
-  can_Add: boolean
-  can_Edit: boolean
-  can_Delete: boolean
-  can_Report: boolean
-  can_Export: boolean
-  role_ID?: string
+  menuId: string
+  menuName: string
+  canView: boolean
+  canAdd: boolean
+  canEdit: boolean
+  canDelete: boolean
+  canReport: boolean
+  canExport: boolean
+  roleId?: string
 }
 
 export const getRolePermissionsApi = (roleId: string) =>
   axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: MenuPermission[] }>(`/MenuRolePermission/roles/${roleId}`)
 
-export const setSingleRolePermissionApi = (payload: {
-  menu_ID: string
-  role_ID: string
-  can_View: boolean
-  can_Add: boolean
-  can_Edit: boolean
-  can_Delete: boolean
-  can_Report: boolean
-  can_Export: boolean
-}) =>
+export interface SetPermissionRequest {
+  menuId: string
+  roleId: string
+  canView: boolean
+  canAdd: boolean
+  canEdit: boolean
+  canDelete: boolean
+  canReport: boolean
+  canExport: boolean
+}
+
+export const setSingleRolePermissionApi = (payload: SetPermissionRequest) =>
   axiosInstance.post('/MenuRolePermission/set', payload)
 
-export const setRolePermissionsApi = (roleId: string, permissions: Array<{ menu_ID: string; can_View: boolean; can_Add: boolean; can_Edit: boolean; can_Delete: boolean; can_Report: boolean; can_Export: boolean }>) =>
+export interface UpdatePermissionRequest {
+  canView: boolean
+  canAdd: boolean
+  canEdit: boolean
+  canDelete: boolean
+  canReport: boolean
+  canExport: boolean
+}
+
+export const setRolePermissionsApi = (roleId: string, permissions: Array<{ menuId: string } & UpdatePermissionRequest>) =>
   Promise.all(permissions.map(p =>
-    axiosInstance.put(`/MenuRolePermission/${p.menu_ID}/roles/${roleId}`, {
-      can_View: p.can_View,
-      can_Add: p.can_Add,
-      can_Edit: p.can_Edit,
-      can_Delete: p.can_Delete,
-      can_Report: p.can_Report,
-      can_Export: p.can_Export,
+    axiosInstance.put(`/MenuRolePermission/${p.menuId}/roles/${roleId}`, {
+      canView: p.canView,
+      canAdd: p.canAdd,
+      canEdit: p.canEdit,
+      canDelete: p.canDelete,
+      canReport: p.canReport,
+      canExport: p.canExport,
     })
   ))
 
 export interface Menu {
-  menu_ID: string
-  menu_Name: string
-  parent_ID?: string | null
-  sort_Order?: number
+  menuId: string
+  menuName: string
+  parentId?: string | null
+  sortOrder?: number
   path?: string | null
   software?: string
 }
 
 export const getMenusApi = () =>
-  axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: Menu[] }>('/WebMenu', {
-    headers: {
-      Authorization: ''
-    }
-  })
+  axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: Menu[] }>('/WebMenu')
 
 export const deleteRolePermissionApi = (menuId: string, roleId: string) =>
   axiosInstance.delete(`/MenuRolePermission/${menuId}/roles/${roleId}`)

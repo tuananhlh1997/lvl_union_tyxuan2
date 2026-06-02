@@ -7,7 +7,7 @@ export const useRolePermissions = (roleId: string) => {
     queryKey: ['rolePermissions', roleId],
     queryFn: async () => {
       const res = await getRolePermissionsApi(roleId)
-      return res.data.data.map(p => ({ ...p, role_ID: roleId }))
+      return res.data.data.map(p => ({ ...p, roleId: roleId }))
     },
     enabled: !!roleId,
   })
@@ -32,9 +32,9 @@ export const useCurrentUserPermissions = (menuId: string) => {
     queryKey: ['rolePermissions', userRole, menuId],
     queryFn: async () => {
       if (!userRole) return null
-      if (isAdmin) return { can_View: true, can_Add: true, can_Edit: true, can_Delete: true, can_Report: true, can_Export: true }
+      if (isAdmin) return { canView: true, canAdd: true, canEdit: true, canDelete: true, canReport: true, canExport: true }
       const res = await getRolePermissionsApi(userRole)
-      return res.data.data.find(p => p.menu_ID === menuId) || null
+      return res.data.data.find(p => p.menuId === menuId) || null
     },
     enabled: !!userRole && !!menuId,
   })
@@ -64,8 +64,8 @@ export const useSetSingleRolePermission = () => {
   
   return useMutation({
     mutationFn: setSingleRolePermissionApi,
-    onSuccess: (_, { role_ID }) => {
-      queryClient.invalidateQueries({ queryKey: ['rolePermissions', role_ID] })
+    onSuccess: (_, { roleId }) => {
+      queryClient.invalidateQueries({ queryKey: ['rolePermissions', roleId] })
       if (userRole) {
         queryClient.invalidateQueries({ queryKey: ['rolePermissions', userRole] })
       }

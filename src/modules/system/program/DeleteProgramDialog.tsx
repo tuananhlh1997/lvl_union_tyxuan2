@@ -21,7 +21,7 @@ export default function DeleteProgramDialog({ open, onOpenChange, onSuccess, dat
     const handleDelete = async () => {
         if (!data) return
         try {
-            await deleteMutation.mutateAsync(data.menu_ID)
+            await deleteMutation.mutateAsync(data.menuId)
             toast({
                 title: t.program.success,
                 description: t.program.deleteSuccess,
@@ -49,7 +49,7 @@ export default function DeleteProgramDialog({ open, onOpenChange, onSuccess, dat
                 <div className="p-4 text-center">
                     <h3 className="text-sm font-semibold text-gray-800 mb-1">{t.program.confirmDelete}</h3>
                     <p className="text-xs text-gray-500">{t.program.deleteMessage}</p>
-                    <p className="text-sm font-medium text-red-600 mt-2">"{data.menu_Name}"</p>
+                    <p className="text-sm font-medium text-red-600 mt-2">"{data.menuName}"</p>
                 </div>
 
                 {/* Actions - Compact */}

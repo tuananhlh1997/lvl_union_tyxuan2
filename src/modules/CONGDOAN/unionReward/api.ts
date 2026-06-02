@@ -1,18 +1,18 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionReward {
-  Person_ID: string
-  Person_Name: string
-  Department_Current: string
-  Decided_Number: string
-  Nation_Name: string
-  Male: string
-  Female: string
-  Birthday: string
-  Position_Name: string
-  Position_Union: string
-  Date_Come_In: string
-  Date_Join_Union: string
+  personId: string
+  personName: string
+  departmentCurrent: string
+  decidedNumber: string
+  nationName: string
+  male: string
+  female: string
+  birthday: string
+  positionName: string
+  positionUnion: string
+  dateComeIn: string
+  dateJoinUnion: string
   [key: string]: string | null
 }
 
@@ -25,4 +25,10 @@ export const getUnionRewardByYearsApi = (startYear: number, endYear: number) => 
 
 export const createUnionRewardApi = (payload: { personSerialKey: string; year: number; rewardName: string }) => {
   return axiosInstance.post('/union/function/UnionReward', payload)
+}
+
+export const downloadUnionRewardTemplateApi = () => {
+  return axiosInstance.get('/union/function/UnionReward/download-template', {
+    responseType: 'blob'
+  })
 }

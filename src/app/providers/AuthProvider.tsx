@@ -55,7 +55,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           // Get systemType BEFORE clearAuth (which resets it to 'HR')
           const currentSystemType = useAuthStore.getState().systemType;
           clearAuth();
-          const loginPath = currentSystemType === 'CD' ? '/CD/login' : '/login';
+          const loginPath = '/login';
           window.location.href = loginPath;
           return false;
         }
@@ -76,9 +76,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     ensureTokenValid();
   }, [isAuthenticated, user, updateToken, clearAuth, accessToken]);
 
-  // Priority Render: Render immediately if we have User Identity (Optimistic UI)
-  // This drastically improves LCP. Background refresh will handle the token.
-  const shouldRender = isReady || (isAuthenticated && !!user);
+  // We MUST wait for isReady to ensure ensureTokenValid() has completed.
+  // Rendering children prematurely causes APIs to fire without an accessToken.
+  const shouldRender = isReady;
 
   if (!shouldRender) {
     return (

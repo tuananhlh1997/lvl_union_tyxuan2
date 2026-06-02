@@ -1,11 +1,10 @@
-import { useState, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Dialog, DialogContent, DialogTitle, VisuallyHidden } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { Combobox } from '@/components/ui/combobox'
-import { toast } from '@/components/ui/use-toast'
+import { Form, Input, Select, message, Upload as AntUpload } from 'antd'
 import { uploadUnionActivityApi } from './api'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import { FileText, Info } from 'lucide-react'
+import CDDrawer from '../shared/CDDrawer'
 
 interface UploadActivityDialogProps {
   open: boolean
@@ -13,18 +12,13 @@ interface UploadActivityDialogProps {
   onSuccess: () => void
 }
 
-const ALLOWED_EXTENSIONS = ['pdf']
-
 export default function UploadActivityDialog({
   open,
   onOpenChange,
   onSuccess,
 }: UploadActivityDialogProps) {
   const { t } = useLanguage()
-  const [monthYear, setMonthYear] = useState('')
-  const [fileName, setFileName] = useState('')
-  const [fileContent, setFileContent] = useState<string>('')
-  const [remark, setRemark] = useState('')
+  const [form] = Form.useForm()
 
   const currentYear = new Date().getFullYear()
   const monthOptions = useMemo(() => {
@@ -37,145 +31,126 @@ export default function UploadActivityDialog({
   }, [currentYear])
 
   const mutation = useMutation({
-    mutationFn: async () => {
-      if (!monthYear || !fileName || !fileContent) {
-        throw new Error('Vui lòng điền đầy đủ thông tin')
+    mutationFn: async (values: any) => {
+      const { monthYear, file, remark } = values
+      if (!monthYear || !file?.[0]?.originFileObj) {
+        throw new Error(t.auth.fillAllFields)
       }
+
+      const fileObj = file[0].originFileObj
+      const reader = new FileReader()
+      const contentBase64 = await new Promise<string>((resolve) => {
+        reader.onload = (e) => {
+          const res = e.target?.result as string
+          resolve(res.split(',')[1] || res)
+        }
+        reader.readAsDataURL(fileObj)
+      })
+
       return uploadUnionActivityApi({
-        month_Year: monthYear,
-        file_Name: fileName,
-        file_Content: fileContent,
-        remark: remark,
+        monthYear,
+        fileName: fileObj.name,
+        fileContent: contentBase64,
+        remark: remark || '',
       })
     },
     onSuccess: () => {
-      toast({
-        title: t.union.common.success,
-        description: 'Tải file thành công',
-        variant: 'success',
-      })
+      message.success(t.union.common.addSuccess || 'Tải file thành công')
       handleCancel()
       onSuccess()
     },
     onError: (error: any) => {
-      const message = error?.response?.data?.messageVi || error?.response?.data?.message || 'Tải file thất bại'
-      toast({
-        title: t.union.common.error,
-        description: message,
-        variant: 'destructive',
-      })
+      const msg = error?.response?.data?.messageVi || error?.response?.data?.message || t.union.common.actionFailed
+      message.error(msg)
     },
   })
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    const ext = file.name.split('.').pop()?.toLowerCase()
-    if (!ext || !ALLOWED_EXTENSIONS.includes(ext)) {
-      toast({
-        title: t.union.common.error,
-        description: 'Chỉ cho phép upload file PDF',
-        variant: 'destructive',
-      })
-      e.target.value = '' // Reset input
-      return
-    }
-
-    setFileName(file.name)
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      const content = event.target?.result as string
-      setFileContent(content.split(',')[1] || content)
-    }
-    reader.readAsDataURL(file)
-  }
-
   const handleCancel = () => {
-    setMonthYear('')
-    setFileName('')
-    setFileContent('')
-    setRemark('')
+    form.resetFields()
     onOpenChange(false)
   }
 
   const handleSubmit = () => {
-    mutation.mutate()
+    form.validateFields().then((values) => {
+      mutation.mutate(values)
+    })
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
-        <VisuallyHidden><DialogTitle>Tải file hoạt động công đoàn</DialogTitle></VisuallyHidden>
+    <CDDrawer
+      open={open}
+      onClose={handleCancel}
+      title={t.union.activities.buttons.uploadFile}
+      cancelText={t.union.common.cancel}
+      submitText={mutation.isPending ? t.union.common.processing : t.union.activities.buttons.uploadFile}
+      loading={mutation.isPending}
+      onSubmit={handleSubmit}
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        className="cd-drawer-form"
+        requiredMark="optional"
+      >
+        <Form.Item
+          label={<span className="text-[12px] font-semibold text-gray-600">{t.union.activities.columns.monthYear}</span>}
+          name="monthYear"
+          rules={[{ required: true, message: t.union.money.messages.selectMonthYear }]}
+        >
+          <Select
+            options={monthOptions}
+            placeholder={t.union.activities.columns.monthYear}
+            className="w-full h-[36px]"
+          />
+        </Form.Item>
 
-        {/* Header - Compact */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-red-600">
-          <span className="text-sm font-medium text-white">Tải file hoạt động công đoàn</span>
-          <button onClick={() => onOpenChange(false)} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
-        </div>
-
-        {/* Form - Compact */}
-        <div className="p-3 space-y-2.5">
-          <div>
-            <label className="text-xs text-gray-600 mb-1 block">
-              Tháng/Năm <span className="text-red-500">*</span>
-            </label>
-            <Combobox
-              options={monthOptions}
-              value={monthYear}
-              onValueChange={setMonthYear}
-              placeholder="Chọn tháng/năm"
-              compact
-              width="w-full"
-            />
-          </div>
-
-          <div>
-            <label className="text-xs text-gray-600 mb-1 block">
-              File (PDF) <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="file"
-              accept=".pdf"
-              onChange={handleFileUpload}
-              className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400"
-            />
-            {fileName && <p className="text-[10px] text-gray-500 mt-1">Đã chọn: {fileName}</p>}
-          </div>
-
-          <div>
-            <label className="text-xs text-gray-600 mb-1 block">Ghi chú</label>
-            <input
-              type="text"
-              value={remark}
-              onChange={(e) => setRemark(e.target.value)}
-              placeholder="Nhập ghi chú..."
-              className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400"
-            />
-          </div>
-        </div>
-
-        {/* Footer - Compact */}
-        <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleCancel}
-            className="h-7 px-3 text-xs"
-            disabled={mutation.isPending}
+        <Form.Item
+          label={<span className="text-[12px] font-semibold text-gray-600">{t.union.activities.columns.fileName} (PDF)</span>}
+          name="file"
+          valuePropName="fileList"
+          getValueFromEvent={(e) => (Array.isArray(e) ? e : e?.fileList)}
+          rules={[{ required: true, message: t.union.reward.labels.selectExcelFile.replace('Excel', 'PDF') }]}
+        >
+          <AntUpload.Dragger
+            accept=".pdf"
+            maxCount={1}
+            beforeUpload={() => false}
+            className="bg-slate-50 hover:bg-blue-50/30 border-dashed border-2 border-slate-200 hover:border-blue-300 transition-all py-6"
           >
-            {t.union.common.cancel}
-          </Button>
-          <Button
-            size="sm"
-            onClick={handleSubmit}
-            disabled={mutation.isPending || !monthYear || !fileContent}
-            className="h-7 px-3 text-xs !bg-red-600 hover:!bg-red-700 !text-white"
-          >
-            {mutation.isPending ? 'Đang tải...' : 'Tải lên'}
-          </Button>
+            <div className="flex flex-col items-center gap-2">
+              <div className="p-3 bg-white rounded-full shadow-sm border border-slate-100 text-blue-500">
+                <FileText size={24} />
+              </div>
+              <div className="text-xs text-slate-500">
+                <p className="font-medium text-slate-700">{t.union.reward.labels.selectExcelFile.replace('Excel', 'PDF')}</p>
+                <p>{t.union.common.message} .pdf</p>
+              </div>
+            </div>
+          </AntUpload.Dragger>
+        </Form.Item>
+
+        <Form.Item
+          label={<span className="text-[12px] font-semibold text-gray-600">{t.union.activities.columns.remark}</span>}
+          name="remark"
+        >
+          <Input.TextArea
+            placeholder={t.enrollment.placeholders.enterNote}
+            autoSize={{ minRows: 3, maxRows: 6 }}
+            className="rounded-lg border-slate-200"
+          />
+        </Form.Item>
+
+        <div className="mt-8 p-4 bg-amber-50 rounded-xl border border-amber-100 flex gap-3">
+          <Info size={18} className="text-amber-500 shrink-0" />
+          <div className="text-[11px] text-amber-700 leading-relaxed">
+            <p className="font-bold mb-1">{t.union.common.message}:</p>
+            <ul className="list-disc pl-4 space-y-1">
+              <li>{t.union.activities.columns.fileName} PDF.</li>
+              <li>{t.union.activities.columns.createDate}</li>
+            </ul>
+          </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </Form>
+    </CDDrawer>
   )
 }

@@ -9,6 +9,7 @@ const httpsAgent = new https.Agent({
 })
 
 export default defineConfig(({ mode }) => ({
+  base: '/',
   plugins: [react()],
   resolve: {
     alias: {
@@ -24,7 +25,7 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     host: '0.0.0.0',
-    port: 8386,
+    port: 8387,
     proxy: {
       // Mock endpoint cho client-ip trong dev mode
       // (Endpoint này chỉ tồn tại trong server.cjs production)
@@ -151,29 +152,16 @@ export default defineConfig(({ mode }) => ({
             return 'vendor-table';
           }
           // Excel libraries - lazy load
-          if (id.includes('xlsx') || id.includes('exceljs') || id.includes('file-saver')) {
+          if (id.includes('exceljs') || id.includes('file-saver')) {
             return 'vendor-excel';
           }
-          // PDF libraries - split to avoid circular dependency issues
-          // react-pdf and pdfjs-dist should be together
+          // PDF viewer - react-pdf and pdfjs-dist
           if (id.includes('pdfjs-dist') || id.includes('node_modules/react-pdf')) {
             return 'vendor-pdf-viewer';
           }
-          // @react-pdf/renderer - separate chunk
-          if (id.includes('@react-pdf/renderer') || id.includes('@react-pdf/')) {
-            return 'vendor-pdf-renderer';
-          }
-          // jspdf and pdfmake - separate chunk for PDF generation
-          if (id.includes('jspdf') || id.includes('pdfmake')) {
-            return 'vendor-pdf-generator';
-          }
           // Icons
-          if (id.includes('lucide-react') || id.includes('react-icons')) {
+          if (id.includes('lucide-react')) {
             return 'vendor-icons';
-          }
-          // Lottie
-          if (id.includes('lottie')) {
-            return 'vendor-lottie';
           }
         },
       },

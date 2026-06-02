@@ -5,8 +5,8 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
 
-// Configure worker for Vite
-pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).href
+// Configure worker - use static file from public/ for both dev and production
+pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs'
 
 interface PDFPreviewProps {
   blob: Blob

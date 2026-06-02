@@ -1,8 +1,6 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { TitleUpdater } from './components/TitleUpdater'
-import LoginPage from '@/modules/auth/LoginPage'
 import CDLoginPage from '@/modules/auth/CDLoginPage'
-import LoadingPage from '@/modules/auth/LoadingPage'
 import HomePage from '@/modules/home/HomePage'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { AuthProvider } from './providers/AuthProvider'
@@ -27,7 +25,7 @@ function RootRedirect() {
     return <Navigate to="/login" replace />
   }
 
-  return <Navigate to={systemType === 'CD' ? '/CD' : '/home'} replace />
+  return <Navigate to="/home" replace />
 }
 
 function ProtectedHomePage() {
@@ -57,36 +55,9 @@ export const router = createBrowserRouter([
       },
       {
         path: 'login',
-        element: <LoginPage />,
-      },
-      {
-        path: 'CD/login',
         element: <CDLoginPage />,
       },
-      {
-        path: 'loading',
-        element: <LoadingPage />,
-      },
-      {
-        path: 'CD/loading',
-        element: <LoadingPage />,
-      },
-      {
-        path: 'home',
-        element: <ProtectedHomePage />,
-      },
-      {
-        path: 'home/*',
-        element: <ProtectedHomePage />,
-      },
-      {
-        path: 'CD',
-        element: <ProtectedHomePage />,
-      },
-      {
-        path: 'CD/*',
-        element: <ProtectedHomePage />,
-      },
+
       {
         path: 'unauthorized',
         element: <div>Access Denied</div>,

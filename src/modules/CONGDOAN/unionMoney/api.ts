@@ -1,17 +1,18 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionMoneyData {
-  person_Name: string
-  person_ID: string
-  department_Current: string
-  decided_Number: string
-  nation_Name: string
+  personName: string
+  personId: string
+  personSerialKey: string
+  departmentCurrent: string
+  decidedNumber: string
+  nationName: string
   male: string
   female: string
   birthday: string
-  date_Join_Union: string
-  union_Money: number
-  other_Money: number
+  dateJoinUnion: string
+  unionMoney: number
+  otherMoney: number
   signed: string
   remark: string | null
 }
@@ -34,19 +35,14 @@ export interface UnionMoneyPayload {
 
 export interface UnionMoneyPersonPayload {
   monthYear: string
-  personKey: string
+  personSerialKey: string
   unionMoney: number
   otherMoney: number
+  remark?: string
 }
 
 export const addUnionMoneyApi = (payload: UnionMoneyPayload) =>
   axiosInstance.post<{ success: boolean; message: string }>(
-    `/union/function/UnionMoney`,
-    payload
-  )
-
-export const updateUnionMoneyApi = (payload: UnionMoneyPayload) =>
-  axiosInstance.put<{ success: boolean; message: string }>(
     `/union/function/UnionMoney`,
     payload
   )
@@ -62,5 +58,3 @@ export const deleteUnionMoneyApi = (monthYear: string) =>
     `/union/function/UnionMoney/${monthYear}`
   )
 
-export const exportUnionMoneyExcelApi = (data: UnionMoneyData[]) =>
-  axiosInstance.post('/union/function/UnionMoney/export-excel', { data }, { responseType: 'blob' })

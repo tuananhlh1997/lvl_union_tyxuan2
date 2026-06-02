@@ -1,36 +1,52 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+// UTF-8
+import React, { useState, useMemo, useEffect, useRef, memo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
-import type { ColDef } from 'ag-grid-community'
-import { Button } from '@/components/ui/button'
-import { Combobox } from '@/components/ui/combobox'
-import { Plus, Edit, Trash2, Download, Loader2 } from 'lucide-react'
+import { Table, Button, Pagination, Empty, Tooltip, App, Input, Select, Spin } from 'antd'
+import { Plus, Download, Search, Users, Pencil, Trash2 } from 'lucide-react'
 import { getUnionChildWellStudyingApi, type UnionChildWellStudying } from './api'
-import { toast } from '@/components/ui/use-toast'
 import { exportToExcel } from '@/shared/utils/excelExport'
 import { useExcelConfigStore } from '@/shared/utils/excelConfigStore'
 import AddUnionChildWellStudyingDialog from './AddUnionChildWellStudyingDialog'
 import DeleteUnionChildWellStudyingDialog from './DeleteUnionChildWellStudyingDialog'
 import { useLanguage } from '@/shared/i18n/useLanguage'
-import ListFilter from '@/shared/components/ListFilter'
+import { useColumnVisibility } from '@/shared/components/ColumnVisibility'
+import { renderSearchFilter } from '@/shared/utils/tableHelpers'
 
-const ITEMS_PER_PAGE = 50
+const THEME_COLOR = '#1677ff'
 
-export default function UnionChildWellStudyingTab() {
+const renderHeader = (title: string) => {
+  if (!title || typeof title !== 'string') return title
+  const lines = title.split('\n')
+  if (lines.length <= 1) return title
+  return (
+    <div className="flex flex-col leading-[1.2] py-1">
+      <span className="whitespace-nowrap text-[11px] font-semibold">{lines[0]}</span>
+      <span className="text-[10px] font-normal text-gray-500 whitespace-nowrap">{lines[1]}</span>
+    </div>
+  )
+}
+
+const UnionChildWellStudyingTab = memo(function UnionChildWellStudyingTab() {
   const { t } = useLanguage()
+  const { message } = App.useApp()
   const currentYear = new Date().getFullYear()
-  const [year, setYear] = useState(() => localStorage.getItem('unionChildWellStudying_year') || currentYear.toString())
-  const [hasSearched, setHasSearched] = useState(false)
+
+  const [year, setYear] = useState(currentYear.toString())
+
+  const [activeFilters, setActiveFilters] = useState({
+    year: currentYear.toString(),
+    searchTrigger: 0
+  })
+
   const [showAddDialog, setShowAddDialog] = useState(false)
   const [editingRow, setEditingRow] = useState<UnionChildWellStudying | null>(null)
-  const [displayedData, setDisplayedData] = useState<UnionChildWellStudying[]>([])
   const [deletingRow, setDeletingRow] = useState<UnionChildWellStudying | null>(null)
   const [isExporting, setIsExporting] = useState(false)
-  const searchInProgressRef = useRef(false)
-
-  useEffect(() => {
-    localStorage.setItem('unionChildWellStudying_year', year)
-  }, [year])
+  const [tableFilters, setTableFilters] = useState<Record<string, any>>({})
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
+  const [tableBodyHeight, setTableBodyHeight] = useState(400)
+  const tableWrapperRef = useRef<HTMLDivElement>(null)
 
   const yearOptions = useMemo(() =>
     Array.from({ length: 10 }, (_, i) => {
@@ -40,219 +56,274 @@ export default function UnionChildWellStudyingTab() {
   )
 
   const { data: childList = [], isLoading, refetch } = useQuery({
-    queryKey: ['unionChildWellStudying', year, hasSearched],
+    queryKey: ['unionChildWellStudying', activeFilters.year, activeFilters.searchTrigger],
     queryFn: async () => {
-      const response = await getUnionChildWellStudyingApi(year)
+      const response = await getUnionChildWellStudyingApi(activeFilters.year)
       return response.data.data || []
     },
-    enabled: hasSearched,
+    enabled: activeFilters.searchTrigger > 0,
   })
 
-  const columns: ColDef<UnionChildWellStudying>[] = useMemo(() => [
-    {
-      headerName: t.union.childStudying.columns.stt,
-      width: 60,
-      pinned: 'left',
-      cellClass: 'ag-center-aligned',
-      headerClass: 'ag-center-aligned',
-      sortable: false,
-      filter: false,
-      valueGetter: (params: any) => params.node?.rowIndex ? params.node.rowIndex + 1 : 1,
-    },
-    {
-      headerName: t.union.childStudying.columns.actions,
-      width: 100,
-      pinned: 'left',
-      cellClass: 'ag-center-aligned',
-      headerClass: 'ag-center-aligned',
-      sortable: false,
-      filter: false,
-      cellRenderer: (params: any) => (
-        <div className="flex gap-1 justify-center items-center">
-          <button
-            onClick={() => setEditingRow(params.data)}
-            className="p-1 rounded hover:bg-yellow-100"
-            title={t.union.childStudying.buttons.edit}
-          >
-            <Edit className="w-4 h-4 text-yellow-600" />
-          </button>
-          <button
-            onClick={() => setDeletingRow(params.data)}
-            className="p-1 rounded hover:bg-red-100"
-            title={t.union.childStudying.buttons.delete}
-          >
-            <Trash2 className="w-4 h-4 text-red-600" />
-          </button>
-        </div>
-      )
-    },
-    { field: 'person_ID', headerName: t.union.childStudying.columns.personId, width: 100, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-    { field: 'person_Name', headerName: t.union.childStudying.columns.personName, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-    { field: 'department_Current', headerName: t.union.childStudying.columns.department, width: 120, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-    { field: 'zones', headerName: t.union.childStudying.columns.zones, width: 110, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-    { field: 'tenChongVo', headerName: t.union.childStudying.columns.spouseName, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-    { field: 'tenCon', headerName: t.union.childStudying.columns.childName, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-    { field: 'namSinh', headerName: t.union.childStudying.columns.birthYear, width: 110, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-    { field: 'lop', headerName: t.union.childStudying.columns.class, width: 80, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-    { field: 'noiHoc', headerName: t.union.childStudying.columns.place, width: 150, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-    { field: 'remark', headerName: t.union.childStudying.columns.remark, width: 150, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-  ], [t])
+  useEffect(() => {
+    const wrapper = tableWrapperRef.current
+    if (!wrapper) return
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setTableBodyHeight(entry.contentRect.height)
+      }
+    })
+    resizeObserver.observe(wrapper)
+    return () => resizeObserver.disconnect()
+  }, [])
 
   const handleSearch = () => {
-    if (searchInProgressRef.current) return
-    searchInProgressRef.current = true
-    setHasSearched(true)
-    refetch()
+    setActiveFilters({
+      year: year,
+      searchTrigger: activeFilters.searchTrigger + 1
+    })
+    setCurrentPage(1)
   }
 
-  useEffect(() => {
-    if (!isLoading) {
-      searchInProgressRef.current = false
-    }
-  }, [isLoading])
+  const handleReload = () => {
+    handleSearch()
+  }
 
-  useEffect(() => {
-    setHasSearched(false)
-    setDisplayedData([])
-    searchInProgressRef.current = false
-  }, [year])
+  const columns = useMemo(() => {
+    const cols = [
+      {
+        title: renderHeader(t.union.common.actions),
+        key: 'actions',
+        width: 80,
+        fixed: 'left' as const,
+        align: 'center' as const,
+        render: (_: any, record: UnionChildWellStudying) => (
+          <div className="flex gap-1 justify-center items-center">
+            <Tooltip title={t.union.common.edit}>
+              <Button
+                type="text"
+                size="small"
+                icon={<Pencil size={14} />}
+                onClick={() => setEditingRow(record)}
+                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 h-7 w-7 flex items-center justify-center rounded-md"
+              />
+            </Tooltip>
+            <Tooltip title={t.union.common.delete}>
+              <Button
+                type="text"
+                size="small"
+                icon={<Trash2 size={14} />}
+                danger
+                onClick={() => setDeletingRow(record)}
+                className="hover:bg-red-50 h-7 w-7 flex items-center justify-center rounded-md"
+              />
+            </Tooltip>
+          </div>
+        )
+      },
+      { title: renderHeader(t.union.childStudying.columns.personId), dataIndex: 'personId', key: 'personId', width: 100, fixed: 'left' as const, ...renderSearchFilter('Tìm số thẻ...') },
+      { title: renderHeader(t.union.childStudying.columns.personName), dataIndex: 'personName', key: 'personName', width: 180, fixed: 'left' as const, ...renderSearchFilter('Tìm tên...') },
+      { title: renderHeader(t.union.childStudying.columns.department), dataIndex: 'departmentCurrent', key: 'departmentCurrent', width: 150, ...renderSearchFilter('Tìm đơn vị...') },
+      { title: renderHeader(t.union.childStudying.columns.zones), dataIndex: 'zones', key: 'zones', width: 100 },
+      { title: renderHeader(t.union.childStudying.columns.spouseName), dataIndex: 'spouseName', key: 'spouseName', width: 180 },
+      { title: renderHeader(t.union.childStudying.columns.childName), dataIndex: 'childName', key: 'childName', width: 180, ...renderSearchFilter('Tìm tên con...') },
+      { title: renderHeader(t.union.childStudying.columns.birthYear), dataIndex: 'birthYear', key: 'birthYear', width: 100, align: 'center' as const },
+      { title: renderHeader(t.union.childStudying.columns.class), dataIndex: 'class', key: 'class', width: 80, align: 'center' as const },
+      { title: renderHeader(t.union.childStudying.columns.place), dataIndex: 'place', key: 'place', width: 180 },
+      { title: renderHeader(t.union.childStudying.columns.remark), dataIndex: 'remark', key: 'remark', width: 150 },
+    ]
+    return cols.map(col => ({
+      ...col,
+      filteredValue: tableFilters[(col as any).key || (col as any).dataIndex] || null
+    }))
+  }, [t, tableFilters])
+
+  const { visibleColumns, renderVisibilityControl } = useColumnVisibility(columns)
+  const tableColumns = visibleColumns.map(col => col)
+  const totalWidth = visibleColumns.reduce((acc, col) => acc + (parseFloat(String(col.width)) || 150), 0)
+
+  const filteredData = useMemo(() => {
+    let result = childList
+
+    if (Object.keys(tableFilters).length > 0) {
+      result = result.filter(item => {
+        return Object.entries(tableFilters).every(([key, filterValues]) => {
+          if (!filterValues || filterValues.length === 0) return true
+          const itemValue = item[key as keyof UnionChildWellStudying]
+          return filterValues.some((v: any) => {
+            if (typeof v === 'string') return String(itemValue).toLowerCase().includes(v.toLowerCase())
+            return itemValue === v
+          })
+        })
+      })
+    }
+
+    return result
+  }, [childList, tableFilters])
+
+  const paginatedData = useMemo(() => {
+    const startIndex = (currentPage - 1) * pageSize
+    return filteredData.slice(startIndex, startIndex + pageSize)
+  }, [filteredData, currentPage, pageSize])
 
   const handleExport = async () => {
-    const dataToExport = displayedData.length > 0 ? displayedData : childList
-    if (dataToExport.length === 0) {
-      toast({
-        title: t.union.common.error,
-        description: t.union.childStudying.dialog.noDataExport,
-        variant: 'destructive',
-      })
+    if (filteredData.length === 0) {
+      message.warning(t.union.common.noDataToExport)
       return
     }
     setIsExporting(true)
-    await new Promise(resolve => setTimeout(resolve, 0))
     try {
-      const dataWithSTT = dataToExport.map((item, index) => ({ ...item, stt: index + 1 }))
-      const columnsData = [
-        { field: 'stt', headerName: t.union.childStudying.columns.stt, width: 60 },
-        { field: 'person_ID', headerName: t.union.childStudying.columns.personId, width: 100 },
-        { field: 'person_Name', headerName: t.union.childStudying.columns.personName, width: 150 },
-        { field: 'department_Current', headerName: t.union.childStudying.columns.department, width: 120 },
-        { field: 'zones', headerName: t.union.childStudying.columns.zones, width: 110 },
-        { field: 'tenChongVo', headerName: t.union.childStudying.columns.spouseName, width: 150 },
-        { field: 'tenCon', headerName: t.union.childStudying.columns.childName, width: 150 },
-        { field: 'namSinh', headerName: t.union.childStudying.columns.birthYear, width: 100 },
-        { field: 'lop', headerName: t.union.childStudying.columns.class, width: 80 },
-        { field: 'noiHoc', headerName: t.union.childStudying.columns.place, width: 150 },
-        { field: 'remark', headerName: t.union.childStudying.columns.remark, width: 150 },
+      const dataWithSTT = filteredData.map((item, index) => ({ stt: index + 1, ...item }))
+      const colsData = [
+        { field: 'stt', headerName: 'STT', width: 50 },
+        ...tableColumns.map(c => ({
+          field: String(c.dataIndex || c.key),
+          headerName: typeof c.title === 'string' ? c.title : (String(c.dataIndex || c.key)),
+          width: parseFloat(String(c.width)) || 100
+        }))
       ]
-      const savedConfig = useExcelConfigStore.getState().config || undefined
-      const buffer = await exportToExcel(dataWithSTT, columnsData, t.union.childStudying.title, savedConfig)
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `ConDoanVienHocGioi_${new Date().toISOString().split('T')[0]}.xlsx`
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
-      toast({
-        title: t.union.common.success,
-        description: t.union.childStudying.dialog.exportSuccess,
-        variant: 'success',
-      })
+      await exportToExcel(dataWithSTT, colsData, `KhenThuongConNgoan_${activeFilters.year}`, undefined)
+      message.success(t.union.common.exportSuccess)
     } catch (error) {
-      toast({
-        title: t.union.common.error,
-        description: t.union.childStudying.dialog.exportFailed,
-        variant: 'destructive',
-      })
+      message.error(t.union.common.exportFailed)
     } finally {
       setIsExporting(false)
     }
   }
 
   return (
-    <div className="flex flex-col h-full relative p-2">
-      {(isExporting || isLoading) && (
-        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
-            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-            <span className="text-sm font-medium text-gray-700">{isExporting ? t.union.common.exporting : t.union.common.loading}</span>
-          </div>
-        </div>
-      )}
-      <style>
-        {TABLE_HEADER_STYLE}
-        {`
-          .ag-header-cell-text {
-            white-space: pre-line !important;
-            line-height: 1.2 !important;
-          }
-        `}
-      </style>
-
-      <div className="flex justify-between items-center mb-1 pb-1 gap-2">
-        <div className="flex gap-1.5 items-center">
-          <label className="text-xs font-medium text-gray-700">{t.union.childStudying.labels.year}</label>
-          <div className="w-24">
-            <Combobox
+    <div className="flex flex-col h-full bg-white relative overflow-hidden font-sans text-gray-900">
+      {/* Toolbar */}
+      <div className="shrink-0 px-4 py-1.5 flex items-center justify-between border-b border-gray-200 bg-white z-10 w-full">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] text-gray-500">{t.union.childStudying.labels.year}:</span>
+            <Select
               options={yearOptions}
               value={year}
-              onValueChange={setYear}
-              placeholder={t.union.childStudying.labels.selectYear}
-              compact
-              width="w-full"
-              className="h-8"
+              onChange={setYear}
+              size="small"
+              className="w-24 h-[30px]"
             />
           </div>
+
+          <div className="w-px h-4 bg-gray-300 mx-1" />
+          {renderVisibilityControl({ iconOnly: true })}
+          <div className="w-px h-4 bg-gray-300 mx-1" />
+
           <Button
+            type="primary"
+            size="small"
+            icon={<Search size={14} />}
             onClick={handleSearch}
-            size="sm"
-            className="!px-2 !py-1 !h-8 !text-xs !bg-red-600 hover:!bg-red-700 !text-white"
-            disabled={isLoading}
+            loading={isLoading}
+            className="h-[30px] px-4 text-[12px] font-bold shadow-sm rounded-md"
+            style={{ background: THEME_COLOR, borderColor: THEME_COLOR }}
           >
-            {isLoading ? t.union.common.loading : t.union.childStudying.buttons.search}
+            {t.union.common.search}
           </Button>
         </div>
-        <div className="flex gap-1.5">
+
+        <div className="flex items-center gap-2">
           <Button
+            type="primary"
+            size="small"
+            icon={<Plus size={14} />}
             onClick={() => setShowAddDialog(true)}
-            size="sm"
-            className="!px-2 !py-1 !h-8 !text-xs !bg-red-600 hover:!bg-red-700 !text-white"
+            className="h-[30px] px-3 text-[12px] font-bold bg-blue-600 border-blue-600 hover:bg-blue-700 shadow-sm"
           >
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            {t.union.childStudying.buttons.add}
+            {t.union.common.add}
           </Button>
+
           <Button
+            size="small"
+            icon={<Download size={14} />}
+            className="h-[30px] px-3 text-[12px] font-medium hover:text-emerald-600 hover:border-emerald-600 transition-colors"
             onClick={handleExport}
-            size="sm"
-            className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
-            disabled={childList.length === 0 || isExporting}
+            disabled={filteredData.length === 0 || isExporting}
+            loading={isExporting}
           >
-            <Download className="h-3.5 w-3.5 mr-1" />
-            {isExporting ? t.union.common.exporting : t.union.childStudying.buttons.export}
+            {t.union.common.exportExcel}
           </Button>
         </div>
       </div>
 
-      <StandardDataTable
-        rowData={childList}
-        columnDefs={columns}
-        paginationPageSize={ITEMS_PER_PAGE}
-        onFilterChanged={(data) => setDisplayedData(data)}
-        emptyMessage={!hasSearched ? t.union.common.pleaseSearchFirst : t.union.common.noData}
-      />
-      {childList.length > 0 && (
-        <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
-          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
-            <span className="text-xs font-bold text-gray-700">{t.union.common.total}</span>
-            <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : childList).length.toLocaleString('vi-VN')}</span>
+      {/* Table Container */}
+      <div ref={tableWrapperRef} className="flex-1 overflow-hidden bg-white relative">
+        {isLoading ? (
+          <div className="h-full flex items-center justify-center bg-white">
+            <Spin size="large" tip={t.union.common.loading} />
           </div>
+        ) : (activeFilters.searchTrigger > 0 && (filteredData.length > 0 || Object.values(tableFilters).some(v => (v as any)?.length > 0))) ? (
+          <Table
+            columns={tableColumns}
+            dataSource={paginatedData}
+            rowKey={(record, index) => record.personId || String(index)}
+            loading={false}
+            size="small"
+            pagination={false}
+            scroll={{ x: totalWidth, y: Math.max(tableBodyHeight - 47, 100) }}
+            style={{ ['--category-scroll-y' as string]: `${Math.max(tableBodyHeight - 47, 100)}px` }}
+            sticky
+            bordered
+            className="category-table"
+            rowClassName="group hover:bg-blue-50/30"
+            onChange={(_pagination, filters) => setTableFilters(filters as any)}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={t.union.common.noData}
+                />
+              )
+            }}
+          />
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center">
+            <Empty
+              image={Empty.PRESENTED_IMAGE_DEFAULT}
+              description={
+                <span className="text-gray-400 text-[13px] font-medium">
+                  {activeFilters.searchTrigger > 0 ? t.union.common.noData : t.union.common.pleaseSearchFirst}
+                </span>
+              }
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Footer / Pagination */}
+      {activeFilters.searchTrigger > 0 && (
+        <div className="shrink-0 px-4 py-1.5 bg-white border-t border-gray-200 flex items-center justify-between z-10">
+          <div className="flex items-center gap-2 text-[13px] text-gray-500">
+            <Users size={14} />
+            <span>
+              {t.union.common.showing}{' '}
+              <strong className="text-gray-700">
+                {filteredData.length > 0 ? Math.min((currentPage - 1) * pageSize + 1, filteredData.length) : 0}-
+                {Math.min(currentPage * pageSize, filteredData.length)}
+              </strong>{' '}
+              {t.union.common.of} <strong className="text-gray-700">{filteredData.length}</strong>
+            </span>
+          </div>
+
+          <Pagination
+            current={currentPage}
+            pageSize={pageSize}
+            total={filteredData.length}
+            pageSizeOptions={['50', '100', '200', '500']}
+            showSizeChanger
+            size="small"
+            onChange={(p, s) => { setCurrentPage(p); setPageSize(s); }}
+            className="custom-pagination"
+          />
         </div>
       )}
-      <AddUnionChildWellStudyingDialog open={showAddDialog} onOpenChange={setShowAddDialog} onSuccess={refetch} year={year} />
-      <AddUnionChildWellStudyingDialog open={!!editingRow} onOpenChange={(open) => !open && setEditingRow(null)} onSuccess={refetch} editingData={editingRow} year={year} />
-      <DeleteUnionChildWellStudyingDialog open={!!deletingRow} onOpenChange={(open) => !open && setDeletingRow(null)} onSuccess={refetch} data={deletingRow} />
+
+      <AddUnionChildWellStudyingDialog open={showAddDialog} onOpenChange={setShowAddDialog} onSuccess={handleReload} />
+      <AddUnionChildWellStudyingDialog open={!!editingRow} onOpenChange={(open) => !open && setEditingRow(null)} onSuccess={handleReload} editingData={editingRow} />
+      <DeleteUnionChildWellStudyingDialog open={!!deletingRow} onOpenChange={(open) => !open && setDeletingRow(null)} onSuccess={handleReload} data={deletingRow} />
     </div>
   )
-}
+})
+
+export default UnionChildWellStudyingTab

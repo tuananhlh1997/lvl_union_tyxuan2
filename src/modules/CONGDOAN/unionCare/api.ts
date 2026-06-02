@@ -1,61 +1,61 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionVisitData {
-  person_Serial_Key: string
+  personSerialKey: string
   leaderFullName: string | null
   leaderEmployeeId: string | null
   leaderDepartment: string | null
-  person_Name: string
-  person_ID: string
-  department_Current: string
-  date_Visit: string
-  bank_Number: string
-  money_Married: number
-  money_Pregnancy_1: number
-  money_Pregnancy_2: number
-  money_Social_Insurance: number
-  money_Miscarriage: number
-  money_Hospital_Stay: number
-  money_Surgery: number
-  money_KHHGD: number
-  money_Funeral: number
-  money_Difficult: number
-  tongcong: number
+  personName: string
+  personId: string
+  departmentCurrent: string
+  dateVisit: string
+  bankNumber: string
+  moneyMarried: number
+  moneyPregnancy1: number
+  moneyPregnancy2: number
+  moneySocialInsurance: number
+  moneyMiscarriage: number
+  moneyHospitalStay: number
+  moneySurgery: number
+  moneyKhhgd: number
+  moneyFuneral: number
+  moneyDifficult: number
+  total: number
   signed: string
-  decided_Number?: string
-  nation_Name?: string
+  decidedNumber?: string
+  nationName?: string
   male?: string
   female?: string
   birthday?: string
-  position_Name?: string
-  position_Union?: string
-  date_Come_In?: string
-  signed_Contract_Date?: string
-  date_Join_Union?: string
+  positionName?: string
+  positionUnion?: string
+  dateComeIn?: string
+  signedContractDate?: string
+  dateJoinUnion?: string
 }
 
 export interface Employee {
-  person_ID: string
-  person_Name: string
-  person_Serial_Key: string
-  department_Current: string
+  personId: string
+  personName: string
+  personSerialKey: string
+  departmentCurrent: string
 }
 
 export interface PersonDetail {
-  person_ID: string
-  person_Name: string
-  department_Current: string
+  personId: string
+  personName: string
+  departmentCurrent: string
 }
 
 export interface UnionMemberDetail {
-  person_ID: string
-  person_Name: string
-  department_Current: string
-  decided_Number: string
-  position_Union: string
-  date_Join_Union: string
-  date_Come_In: string
-  date_Work_End: string
+  personId: string
+  personName: string
+  departmentCurrent: string
+  decidedNumber: string
+  positionUnion: string
+  dateJoinUnion: string
+  dateComeIn: string
+  dateWorkEnd: string
 }
 
 export const getUnionVisitApi = (fromDate: string, toDate: string) => {
@@ -81,16 +81,16 @@ export interface CreateUnionVisitPayload {
   personSerialKey: string
   dateVisit: string
   ttcD_ID: string
-  money_Married: number
-  money_Pregnancy_1: number
-  money_Pregnancy_2: number
-  money_Social_Insurance: number
-  money_Miscarriage: number
-  money_Hospital_Stay: number
-  money_Surgery: number
-  money_KHHGD: number
-  money_Funeral: number
-  money_Difficult: number
+  moneyMarried: number
+  moneyPregnancy1: number
+  moneyPregnancy2: number
+  moneySocialInsurance: number
+  moneyMiscarriage: number
+  moneyHospitalStay: number
+  moneySurgery: number
+  moneyKhhgd: number
+  moneyFuneral: number
+  moneyDifficult: number
 }
 
 export const createUnionVisitApi = (payload: CreateUnionVisitPayload) => {
@@ -112,22 +112,22 @@ export const deleteUnionVisitApi = (personSerialKey: string) => {
 }
 
 export interface UnionSituation {
-  person_Name: string
-  department_ID: string
-  person_ID: string
-  decided_Number: string
-  nation_Name: string
+  personName: string
+  departmentId: string
+  personId: string
+  decidedNumber: string
+  nationName: string
   male: string
   female: string
   birthday: string
-  position_Name: string
-  position_Union: string
-  date_Come_In: string
-  signed_Contract_Date: string
-  date_Join_Union: string
+  positionName: string
+  positionUnion: string
+  dateComeIn: string
+  signedContractDate: string
+  dateJoinUnion: string
   poor: string
   nearPoor: string
-  month_Year: string
+  monthYear: string
 }
 
 export const searchUnionSituationApi = (year: string, type: number) => {
@@ -156,21 +156,21 @@ export const exportUnionSituationExcelApi = (data: UnionSituation[]) => {
 }
 
 export interface UnionGoldHeartFund {
-  person_Name: string
-  department_Current: string
-  person_ID: string
-  decided_Number: string
-  nation_Name: string
+  personName: string
+  departmentCurrent: string
+  personId: string
+  decidedNumber: string
+  nationName: string
   male: string
   female: string
   birthday: string
-  position_Name: string
-  position_Union: string
-  date_Come_In: string
-  signed_Contract_Date: string
-  date_Join_Union: string
-  money_Gold: number
-  month_Year: string
+  positionName: string
+  positionUnion: string
+  dateComeIn: string
+  signedContractDate: string
+  dateJoinUnion: string
+  moneyGold: number
+  monthYear: string
   remark: string
 }
 
@@ -198,19 +198,19 @@ export const deleteUnionGoldHeartFundApi = (personSerialKey: string, monthYear: 
 }
 
 export interface UnionRating {
-  person_Name: string
-  department_Current: string
-  person_ID: string
-  decided_Number: string
-  nation_Name: string
+  personName: string
+  departmentCurrent: string
+  personId: string
+  decidedNumber: string
+  nationName: string
   male: string
   female: string
   birthday: string
-  position_Name: string
-  position_Union: string
-  date_Come_In: string
-  signed_Contract_Date: string
-  date_Join_Union: string
+  positionName: string
+  positionUnion: string
+  dateComeIn: string
+  signedContractDate: string
+  dateJoinUnion: string
   t1: string
   t2: string
   t3: string
@@ -223,12 +223,12 @@ export interface UnionRating {
   t10: string
   t11: string
   t12: string
-  total_A: number
-  total_B: number
-  total_C: number
-  total_D: number
-  total_OX: number
-  total_All: number
+  totalA: number
+  totalB: number
+  totalC: number
+  totalD: number
+  totalOx: number
+  totalAll: number
   sogiohs: number
   songayhs: number
   soThangHS: number

@@ -1,11 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, VisuallyHidden } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { toast } from '@/components/ui/use-toast'
-import { Combobox } from '@/components/ui/combobox'
+import { Form, Input, Select, App } from 'antd'
 import { getPersonDetailApi, createUnionGoldHeartFundApi, updateUnionGoldHeartFundApi, type UnionGoldHeartFund } from './api'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import CDDrawer from '../shared/CDDrawer'
 
 interface AddUnionGoldHeartFundDialogProps {
   open: boolean
@@ -21,60 +19,53 @@ export default function AddUnionGoldHeartFundDialog({
   editingData,
 }: AddUnionGoldHeartFundDialogProps) {
   const { t } = useLanguage()
-  const [personID, setPersonID] = useState('')
-  const [personName, setPersonName] = useState('')
-  const [department, setDepartment] = useState('')
-  const [moneyGold, setMoneyGold] = useState('')
-  const [remark, setRemark] = useState('')
-  const [searchEmployee, setSearchEmployee] = useState('')
-  const [monthYear, setMonthYear] = useState(new Date().getFullYear().toString())
+  const { message } = App.useApp()
+  const [form] = Form.useForm()
+  const [personId, setPersonId] = useState('')
 
   const { data: personDetail } = useQuery({
-    queryKey: ['personDetail', personID],
+    queryKey: ['personDetail', personId],
     queryFn: async () => {
-      if (!personID) return null
-      const response = await getPersonDetailApi(personID)
+      if (!personId) return null
+      const response = await getPersonDetailApi(personId)
       return response.data.data
     },
-    enabled: !!personID,
+    enabled: !!personId,
   })
 
   useEffect(() => {
     if (personDetail) {
-      setPersonName(personDetail.person_Name)
-      setDepartment(personDetail.department_Current)
+      form.setFieldsValue({
+        personName: personDetail.personName,
+        department: personDetail.departmentCurrent
+      })
     }
-  }, [personDetail])
+  }, [personDetail, form])
 
   useEffect(() => {
     if (editingData && open) {
-      setPersonID(editingData.person_ID)
-      setSearchEmployee(editingData.person_ID)
-      setPersonName(editingData.person_Name)
-      setDepartment(editingData.department_Current)
-      setMoneyGold(editingData.money_Gold?.toString() || '')
-      setRemark(editingData.remark || '')
-      setMonthYear(editingData.month_Year || new Date().getFullYear().toString())
+      setPersonId(editingData.personId)
+      form.setFieldsValue({
+        personSerialKey: editingData.personId,
+        personName: editingData.personName,
+        department: editingData.departmentCurrent,
+        moneyGold: editingData.moneyGold,
+        remark: editingData.remark,
+        monthYear: editingData.monthYear || new Date().getFullYear().toString()
+      })
     } else if (!open) {
-      resetForm()
+      form.resetFields()
+      setPersonId('')
     }
-  }, [editingData, open])
-
-  useEffect(() => {
-    if (!searchEmployee && !editingData) {
-      setPersonName('')
-      setDepartment('')
-      setPersonID('')
-    }
-  }, [searchEmployee, editingData])
+  }, [editingData, open, form])
 
   const mutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (values: any) => {
       const payload = {
-        personSerialKey: personID,
-        monthYear,
-        moneyGold: Number(moneyGold),
-        remark,
+        personSerialKey: values.personSerialKey,
+        monthYear: values.monthYear,
+        moneyGold: Number(values.moneyGold),
+        remark: values.remark,
       }
       if (editingData) {
         return updateUnionGoldHeartFundApi(payload)
@@ -82,174 +73,87 @@ export default function AddUnionGoldHeartFundDialog({
       return createUnionGoldHeartFundApi(payload)
     },
     onSuccess: () => {
-      toast({
-        title: t.union.common.success,
-        description: editingData ? t.union.dialog.editSuccess : t.union.dialog.addSuccess,
-        variant: 'success',
-      })
-      resetForm()
+      message.success(editingData ? t.union.dialog.editSuccess : t.union.dialog.addSuccess)
       onOpenChange(false)
       onSuccess()
     },
     onError: () => {
-      toast({
-        title: t.union.common.error,
-        description: editingData ? t.union.dialog.editFailed : t.union.dialog.addFailed,
-        variant: 'destructive',
-      })
+      message.error(editingData ? t.union.dialog.editFailed : t.union.dialog.addFailed)
     },
   })
 
-  const resetForm = () => {
-    setPersonID('')
-    setPersonName('')
-    setDepartment('')
-    setMoneyGold('')
-    setRemark('')
-    setSearchEmployee('')
-    setMonthYear(new Date().getFullYear().toString())
-  }
-
   const handleSubmit = () => {
-    if (!personID) {
-      toast({
-        title: t.union.common.error,
-        description: t.union.care.selectMember,
-        variant: 'destructive',
-      })
-      return
-    }
-    if (!moneyGold) {
-      toast({
-        title: t.union.common.error,
-        description: t.union.care.pleaseEnterAmount,
-        variant: 'destructive',
-      })
-      return
-    }
-    mutation.mutate()
+    form.validateFields().then((values) => {
+      mutation.mutate(values)
+    })
   }
 
-  const handleCancel = () => {
-    resetForm()
-    onOpenChange(false)
-  }
+  const yearOptions = Array.from({ length: 10 }, (_, i) => {
+    const year = new Date().getFullYear() - i
+    return { label: year.toString(), value: year.toString() }
+  })
 
   return (
-    <Dialog open={open} onOpenChange={(newOpen) => {
-      if (!newOpen) {
-        handleCancel()
-      }
-    }}>
-      <DialogContent className="max-w-[35vw] max-h-[70vh] p-0 flex flex-col gap-0 border-0 shadow-lg rounded-lg overflow-hidden">
-        <VisuallyHidden><DialogTitle>{editingData ? t.union.dialog.editTitle : t.union.dialog.addTitle}</DialogTitle></VisuallyHidden>
+    <CDDrawer
+      open={open}
+      onClose={() => onOpenChange(false)}
+      title={editingData ? t.union.dialog.editTitle : t.union.dialog.addTitle}
+      cancelText={t.union.common.cancel}
+      submitText={editingData ? t.union.common.save : t.union.common.add}
+      loading={mutation.isPending}
+      onSubmit={handleSubmit}
+      width={450}
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        className="cd-drawer-content"
+        requiredMark={false}
+        initialValues={{
+          monthYear: new Date().getFullYear().toString()
+        }}
+      >
+        <Form.Item
+          name="personSerialKey"
+          label={t.union.care.columns.personId.replace('\n工号', '')}
+          rules={[{ required: true, message: t.union.care.enterCardNo }]}
+        >
+          <Input
+            placeholder={t.union.care.enterCardNo}
+            disabled={!!editingData}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                setPersonId((e.target as HTMLInputElement).value)
+              }
+            }}
+          />
+        </Form.Item>
 
-        {/* Header - Compact */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-red-600">
-          <span className="text-sm font-medium text-white">{editingData ? t.union.dialog.editTitle : t.union.dialog.addTitle}</span>
-          <button onClick={handleCancel} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
+        <div className="grid grid-cols-2 gap-4">
+          <Form.Item name="personName" label={t.union.care.columns.personName.replace('\n姓名', '')}>
+            <Input disabled />
+          </Form.Item>
+          <Form.Item name="department" label={t.union.care.columns.department.replace('\n单位', '')}>
+            <Input disabled />
+          </Form.Item>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-2">
-          <div className="space-y-1.5">
-            <div className="border border-gray-200 rounded p-2 bg-gray-50/30">
-              <h3 className="text-[11px] font-bold mb-1 text-red-700">{t.union.care.basicInfo}</h3>
-              <div className="grid grid-cols-6 gap-x-2 gap-y-1">
-                <div className="col-span-1">
-                  <label className="text-[10px] font-semibold text-black block mb-0.5">{t.union.care.columns.personId.replace('\n工号', '')} <span className="text-red-500">*</span></label>
-                  <input
-                    type="text"
-                    placeholder={t.union.care.enterCardNo}
-                    value={searchEmployee}
-                    onChange={(e) => setSearchEmployee(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && searchEmployee) {
-                        setPersonID(searchEmployee)
-                      }
-                    }}
-                    disabled={!!editingData}
-                    className="w-full px-2 py-0.5 border border-gray-300 rounded text-[11px] leading-tight h-[27px] disabled:bg-gray-100 focus:outline-none focus:ring-1 focus:ring-red-200 focus:border-red-500"
-                  />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-[10px] font-semibold text-black block mb-0.5">{t.union.care.columns.personName.replace('\n姓名', '')}</label>
-                  <input
-                    type="text"
-                    value={personName}
-                    disabled
-                    className="w-full px-2 py-0.5 border border-gray-300 rounded text-[11px] leading-tight h-[27px] bg-gray-100"
-                  />
-                </div>
-                <div className="col-span-3">
-                  <label className="text-[10px] font-semibold text-black block mb-0.5">{t.union.care.columns.department.replace('\n单位', '')}</label>
-                  <input
-                    type="text"
-                    value={department}
-                    disabled
-                    className="w-full px-2 py-0.5 border border-gray-300 rounded text-[11px] leading-tight h-[27px] bg-gray-100"
-                  />
-                </div>
-              </div>
-            </div>
+        <Form.Item name="monthYear" label={t.union.common.year.replace(':', '')}>
+          <Select options={yearOptions} disabled={!!editingData} />
+        </Form.Item>
 
-            <div className="border border-gray-200 rounded p-2 bg-gray-50/30">
-              <h3 className="text-[11px] font-bold mb-1 text-red-700">{t.union.common.year.replace(':', '')}</h3>
-              {editingData ? (
-                <input
-                  type="text"
-                  value={monthYear}
-                  disabled
-                  className="w-full px-2 py-0.5 border border-gray-300 rounded text-[11px] leading-tight h-[27px] bg-gray-100"
-                />
-              ) : (
-                <Combobox
-                  options={Array.from({ length: 10 }, (_, i) => {
-                    const year = new Date().getFullYear() - i
-                    return { label: year.toString(), value: year.toString() }
-                  })}
-                  value={monthYear}
-                  onValueChange={setMonthYear}
-                  placeholder={t.union.common.selectYear}
-                />
-              )}
-            </div>
+        <Form.Item
+          name="moneyGold"
+          label={t.union.care.columns.moneyAmount.replace('\n金额', '')}
+          rules={[{ required: true, message: t.union.care.pleaseEnterAmount }]}
+        >
+          <Input type="number" placeholder={t.union.care.enterAmount} />
+        </Form.Item>
 
-            <div className="border border-gray-200 rounded p-2 bg-gray-50/30">
-              <h3 className="text-[11px] font-bold mb-1 text-red-700">{t.union.care.fundInfo}</h3>
-              <div className="grid grid-cols-6 gap-x-2 gap-y-1">
-                <div className="col-span-3">
-                  <label className="text-[10px] font-semibold text-black block mb-0.5">{t.union.care.columns.moneyAmount.replace('\n金额', '')} <span className="text-red-500">*</span></label>
-                  <input
-                    type="number"
-                    placeholder={t.union.care.enterAmount}
-                    value={moneyGold}
-                    onChange={(e) => setMoneyGold(e.target.value)}
-                    className="w-full px-2 py-0.5 border border-gray-300 rounded text-[11px] leading-tight h-[27px] focus:outline-none focus:ring-1 focus:ring-red-200 focus:border-red-500"
-                  />
-                </div>
-                <div className="col-span-3">
-                  <label className="text-[10px] font-semibold text-black block mb-0.5">{t.union.care.columns.remark.replace('\n备注', '')}</label>
-                  <input
-                    type="text"
-                    placeholder={t.union.care.enterNote}
-                    value={remark}
-                    onChange={(e) => setRemark(e.target.value)}
-                    className="w-full px-2 py-0.5 border border-gray-300 rounded text-[11px] leading-tight h-[27px] focus:outline-none focus:ring-1 focus:ring-red-200 focus:border-red-500"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer - Compact */}
-        <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
-          <Button variant="ghost" size="sm" onClick={handleCancel} disabled={mutation.isPending} className="h-7 px-3 text-xs">{t.union.common.cancel}</Button>
-          <Button size="sm" onClick={handleSubmit} disabled={mutation.isPending} className={`h-7 px-3 text-xs ${mutation.isPending ? '!bg-red-700' : '!bg-red-600 hover:!bg-red-700'} !text-white`}>
-            {mutation.isPending ? t.union.common.processing : editingData ? t.union.common.save : t.union.common.add}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        <Form.Item name="remark" label={t.union.care.columns.remark.replace('\n备注', '')}>
+          <Input.TextArea placeholder={t.union.care.enterNote} autoSize={{ minRows: 2, maxRows: 4 }} />
+        </Form.Item>
+      </Form>
+    </CDDrawer>
   )
 }

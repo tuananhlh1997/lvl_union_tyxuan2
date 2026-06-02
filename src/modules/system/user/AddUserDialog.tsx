@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { type RegisterUserData, type Role } from './api'
+import { type RegisterRequest, type Role } from './api'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { useLanguage } from '@/shared/i18n/useLanguage'
@@ -26,12 +26,12 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
   const { data: roles = [] } = useRoles()
   const registerMutation = useRegisterUser()
   const [isDark, setIsDark] = useState(false)
-  const [formData, setFormData] = useState<RegisterUserData>({
-    user_ID: '',
+  const [formData, setFormData] = useState<RegisterRequest>({
+    userId: '',
     fullName: '',
     password: '',
-    is_Admin: false,
-    create_User: '',
+    isAdmin: false,
+    createUser: '',
     roles: '',
   })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -56,11 +56,11 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
   useEffect(() => {
     if (open) {
       setFormData({
-        user_ID: '',
+        userId: '',
         fullName: '',
         password: '',
-        is_Admin: false,
-        create_User: '',
+        isAdmin: false,
+        createUser: '',
         roles: '',
       })
       setFieldErrors({})
@@ -71,7 +71,7 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
 
   const validateForm = () => {
     const errors: Record<string, string> = {}
-    if (!formData.user_ID.trim()) errors.user_ID = getTranslation('user.userCode') + ' ' + getTranslation('user.error')
+    if (!formData.userId.trim()) errors.userId = getTranslation('user.userCode') + ' ' + getTranslation('user.error')
     if (!formData.fullName.trim()) errors.fullName = getTranslation('user.fullName') + ' ' + getTranslation('user.error')
     if (!formData.password.trim()) errors.password = getTranslation('user.error')
     setFieldErrors(errors)
@@ -83,7 +83,7 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
     try {
       const res = await registerMutation.mutateAsync({
         ...formData,
-        create_User: user?.user_ID || '',
+        createUser: user?.userId || '',
       })
       toast({
         title: getTranslation('user.error'),
@@ -92,11 +92,11 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
       })
       onOpenChange(false)
       setFormData({
-        user_ID: '',
+        userId: '',
         fullName: '',
         password: '',
-        is_Admin: false,
-        create_User: '',
+        isAdmin: false,
+        createUser: '',
         roles: '',
       })
       setFieldErrors({})
@@ -124,18 +124,18 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
               ref={userIdInputRef}
               type="text"
               placeholder={getTranslation('user.userCode')}
-              value={formData.user_ID}
+              value={formData.userId}
               onChange={(e) => {
-                setFormData({ ...formData, user_ID: e.target.value })
-                if (fieldErrors.user_ID) setFieldErrors({ ...fieldErrors, user_ID: '' })
+                setFormData({ ...formData, userId: e.target.value })
+                if (fieldErrors.userId) setFieldErrors({ ...fieldErrors, userId: '' })
               }}
               className={`w-full px-2 py-1.5 border rounded text-xs focus:outline-none focus:ring-1 ${
-                fieldErrors.user_ID 
+                fieldErrors.userId 
                   ? 'border-red-500 focus:ring-red-500' 
                   : isDark ? 'border-gray-600 bg-gray-700 text-gray-100 focus:ring-gray-500' : 'border-gray-300 focus:ring-gray-400'
               }`}
             />
-            {fieldErrors.user_ID && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.user_ID}</p>}
+            {fieldErrors.userId && <p className="text-red-500 text-xs mt-0.5">{fieldErrors.userId}</p>}
           </div>
           <div>
             <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.fullName')} <span className="text-red-500">*</span></label>
@@ -176,7 +176,7 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
           <div>
             <label className={`text-xs font-medium block mb-1 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{getTranslation('user.roles')}</label>
             <Combobox
-              options={roles.map((role) => ({ value: role.role_ID, label: role.role_Name }))}
+              options={roles.map((role) => ({ value: role.roleId, label: role.roleName }))}
               value={formData.roles}
               onValueChange={(value) => setFormData({ ...formData, roles: value })}
               placeholder={getTranslation('user.roles')}
@@ -188,8 +188,8 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
             <input
               type="checkbox"
               id="is_admin"
-              checked={formData.is_Admin}
-              onChange={(e) => setFormData({ ...formData, is_Admin: e.target.checked })}
+              checked={formData.isAdmin}
+              onChange={(e) => setFormData({ ...formData, isAdmin: e.target.checked })}
               className={`w-4 h-4 rounded ${isDark ? 'bg-gray-700 border-gray-500' : 'bg-white border-gray-300'} border`}
             />
             <label htmlFor="is_admin" className={`text-xs font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>

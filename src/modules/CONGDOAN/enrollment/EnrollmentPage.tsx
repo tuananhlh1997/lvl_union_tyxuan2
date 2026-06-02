@@ -1,683 +1,674 @@
-import React, { useState, useMemo, useRef, memo } from 'react'
+import React, { useState, useEffect, useRef, useMemo, memo, startTransition } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Button } from '@/components/ui/button'
-import type { ColDef } from 'ag-grid-community'
-import { useToast } from '@/components/ui/use-toast'
-import { StandardDataTable, TABLE_HEADER_STYLE, ColumnSelector } from '@/shared/components'
-import { useColumnVisibility } from '@/shared/hooks'
+import { Table, Button, Input, App, Tooltip, Popconfirm, Space, Pagination, Empty, Tag, Radio, Spin } from 'antd'
+import {
+  Download,
+  Search,
+  Plus,
+  UserPlus,
+  Edit3,
+  Trash2,
+  Users,
+  Calendar,
+  Filter,
+  X,
+  ChevronRight,
+  CheckCircle2,
+  AlertCircle,
+  Upload,
+  RefreshCw,
+  ListTodo
+} from 'lucide-react'
 import { useLanguage } from '@/shared/i18n/useLanguage'
-import { exportToExcel } from '@/shared/utils/excelExport'
 import { useExcelConfigStore } from '@/shared/utils/excelConfigStore'
 import { useNonMembers, useJoinedMembers } from './hooks'
-import { Download, Search, Loader2, UserPlus, Trash2 } from 'lucide-react'
-import type { EnrollmentMember } from './api'
-import { deleteUnionMemberApi } from './api'
+import { deleteUnionMemberApi, type EnrollmentMember } from './api'
 import EnrollUnionMemberDialog from './EnrollUnionMemberDialog'
 import BulkEnrollDialog from './BulkEnrollDialog'
 import EditUnionMemberDialog from './EditUnionMemberDialog'
 import BulkEditDialog from './BulkEditDialog'
 import BulkImportDialog from './BulkImportDialog'
-import ListFilter from '@/shared/components/ListFilter'
+import { useColumnVisibility } from '@/shared/components/ColumnVisibility'
+import { renderSearchFilter, renderDateFilter } from '@/shared/utils/tableHelpers'
+import dayjs from 'dayjs'
 
-const ITEMS_PER_PAGE = 50
+const THEME_COLOR = '#1677ff'
 
-const formatDate = (dateString: string | null | undefined): string => {
-    if (!dateString) return '-'
-    const date = new Date(dateString)
-    if (isNaN(date.getTime())) return '-'
-    const day = String(date.getDate()).padStart(2, '0')
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const year = date.getFullYear()
-    return `${day}/${month}/${year}`
+const formatDate = (date: string | null | undefined) => {
+  if (!date) return ''
+  return dayjs(date).format('DD/MM/YYYY')
 }
 
 const EnrollmentPage = memo(function EnrollmentPage() {
-    const { toast } = useToast()
-    const { t } = useLanguage()
-    const queryClient = useQueryClient()
-    const [activeTab, setActiveTab] = useState<'non-members' | 'joined-members'>('non-members')
-    const [nonMembersFetched, setNonMembersFetched] = useState(false)
-    const [joinedMembersFetched, setJoinedMembersFetched] = useState(false)
-    const shouldFetch = activeTab === 'non-members' ? nonMembersFetched : joinedMembersFetched
-    const { data: nonMembers = [], isLoading: loadingNon, refetch: reloadNon } = useNonMembers(nonMembersFetched && activeTab === 'non-members')
-    const { data: joinedMembers = [], isLoading: loadingJoined, refetch: reloadJoined } = useJoinedMembers(joinedMembersFetched && activeTab === 'joined-members')
-    const gridRef = useRef<any>(null)
-    const [nonMembersSearch, setNonMembersSearch] = useState({ input: '', text: '' })
-    const [joinedMembersSearch, setJoinedMembersSearch] = useState({ input: '', text: '' })
-    const searchInput = activeTab === 'non-members' ? nonMembersSearch.input : joinedMembersSearch.input
-    const searchText = activeTab === 'non-members' ? nonMembersSearch.text : joinedMembersSearch.text
-    const setSearchInput = (val: string) => {
-        if (activeTab === 'non-members') {
-            setNonMembersSearch(prev => ({ ...prev, input: val }))
-        } else {
-            setJoinedMembersSearch(prev => ({ ...prev, input: val }))
-        }
-    }
-    const setSearchText = (val: string) => {
-        if (activeTab === 'non-members') {
-            setNonMembersSearch(prev => ({ ...prev, text: val }))
-        } else {
-            setJoinedMembersSearch(prev => ({ ...prev, text: val }))
-        }
-    }
-    const [displayedData, setDisplayedData] = useState<EnrollmentMember[]>([])
-    const [isExporting, setIsExporting] = useState(false)
-    const workerRef = useRef<Worker | null>(null)
-    const [showEnrollDialog, setShowEnrollDialog] = useState(false)
-    const [selectedMember, setSelectedMember] = useState<EnrollmentMember | null>(null)
-    const [selectedMembers, setSelectedMembers] = useState<EnrollmentMember[]>([])
-    const [selectedCount, setSelectedCount] = useState(0)
-    const [showBulkEnrollDialog, setShowBulkEnrollDialog] = useState(false)
-    const [showBulkImportDialog, setShowBulkImportDialog] = useState(false)
-    const gridApiRef = useRef<any>(null)
-    const columnVisibility = useColumnVisibility({
-        defaultVisibleColumns: ['person_Name', 'department_Current', 'person_ID', 'soQD', 'tenDT', 'nam', 'nu', 'birthday', 'staying_Address', 'staying_Address_F', 'cmnd', 'cccd', 'bank_Number', 'mobilephone_Number', 'dang', 'chucvu', 'chucVuCongDoan', 'ngayBoNhiem', 'hocVan', 'chuyenMon', 'chinhTri', 'date_Come_In', 'signed_Contract_Date', 'loaiHD', 'ngayVaoDoan', 'chuyenDen', 'chuyenDi', 'daThoiViec', 'date_Work_End', 'theDoan', 'theDang', 'ngayVaoDang', 'lyDoChuaKetNap']
+  const { t } = useLanguage()
+  const { message } = App.useApp()
+  const queryClient = useQueryClient()
+  const [activeTab, setActiveTab] = useState<'non-members' | 'joined-members'>('non-members')
+
+  const [activeFilters, setActiveFilters] = useState({
+    activeTab: 'non-members' as 'non-members' | 'joined-members',
+    searchTrigger: 0
+  })
+
+  const [tableBodyHeight, setTableBodyHeight] = useState<number>(400)
+  const tableWrapperRef = useRef<HTMLDivElement>(null)
+
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
+
+  const { data: nonMembers = [], isLoading: loadingNon } = useNonMembers(
+    activeFilters.searchTrigger,
+    activeFilters.searchTrigger > 0 && activeFilters.activeTab === 'non-members'
+  )
+  const { data: joinedMembers = [], isLoading: loadingJoined } = useJoinedMembers(
+    activeFilters.searchTrigger,
+    activeFilters.searchTrigger > 0 && activeFilters.activeTab === 'joined-members'
+  )
+
+  const [selectedMembers, setSelectedMembers] = useState<EnrollmentMember[]>([])
+  const [isExporting, setIsExporting] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [tableFilters, setTableFilters] = useState<Record<string, any>>({})
+
+  // Dialog states
+  const [showEnrollDialog, setShowEnrollDialog] = useState(false)
+  const [selectedMember, setSelectedMember] = useState<EnrollmentMember | null>(null)
+  const [showBulkEnrollDialog, setShowBulkEnrollDialog] = useState(false)
+  const [showBulkImportDialog, setShowBulkImportDialog] = useState(false)
+  const [showEditDialog, setShowEditDialog] = useState(false)
+  const [showBulkEditDialog, setShowBulkEditDialog] = useState(false)
+
+  const isLoading = activeFilters.activeTab === 'non-members' ? loadingNon : loadingJoined
+  const sourceData = activeFilters.activeTab === 'non-members' ? nonMembers : joinedMembers
+
+  // Measure Table Height
+  useEffect(() => {
+    const el = tableWrapperRef.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setTableBodyHeight(el.clientHeight))
+    observer.observe(el)
+    setTableBodyHeight(el.clientHeight)
+    return () => observer.disconnect()
+  }, [])
+
+  const handleSearch = () => {
+    setActiveFilters({
+      activeTab: activeTab,
+      searchTrigger: activeFilters.searchTrigger + 1
     })
+    setCurrentPage(1)
+  }
 
-    // States for edit/delete in joined-members tab
-    const [showEditDialog, setShowEditDialog] = useState(false)
-    const [showBulkEditDialog, setShowBulkEditDialog] = useState(false)
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-    const [memberToDelete, setMemberToDelete] = useState<EnrollmentMember | null>(null)
-    const [isDeleting, setIsDeleting] = useState(false)
+  // Reload handler
+  const handleReload = () => {
+    queryClient.invalidateQueries({ queryKey: ['union-enrollment'] })
+    handleSearch()
+  }
 
-    const isLoading = activeTab === 'non-members' ? loadingNon : loadingJoined
-    const sourceData = activeTab === 'non-members' ? (nonMembers || []) : (joinedMembers || [])
+  const handleTabChange = (newTab: 'non-members' | 'joined-members') => {
+    setActiveTab(newTab)
+    startTransition(() => {
+      setSelectedMembers([])
+      setCurrentPage(1)
+      setTableFilters({})
+      // Clear search filters and table data when switching tabs
+      setActiveFilters({
+        activeTab: newTab,
+        searchTrigger: 0
+      })
+    })
+  }
 
-    const filteredData = useMemo(() => {
-        if (!shouldFetch) return []
-        return sourceData.filter((item: EnrollmentMember) => {
-            const search = searchText.toLowerCase()
-            return (
-                (item.person_ID || '').toLowerCase().includes(search) ||
-                (item.person_Name || '').toLowerCase().includes(search) ||
-                (item.cccd || '').toLowerCase().includes(search)
-            )
-        })
-    }, [searchText, sourceData, shouldFetch])
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [tableFilters])
 
-    const selectionColumnDef = useMemo(() => ({
-        width: 50,
-        minWidth: 50,
-        maxWidth: 50,
-        pinned: 'left' as const,
-        lockPosition: 'left' as const,
-        cellClass: 'ag-center-aligned',
-        headerClass: 'ag-center-aligned',
-        resizable: false,
-        suppressMovable: true,
-    }), [])
-
-    const handleSelectionChanged = (params: any) => {
-        const selectedNodes = params.api.getSelectedNodes()
-        const selectedData = selectedNodes.map((node: any) => node.data)
-        setSelectedMembers(selectedData)
-        setSelectedCount(selectedData.length)
-    }
-
-    const allColumns = useMemo<ColDef<EnrollmentMember>[]>(() => {
-        const baseColumns: ColDef<EnrollmentMember>[] = []
-
-        // Cột STT
-        baseColumns.push({
-            headerName: t.enrollment.columns.stt,
-            width: 60,
-            pinned: 'left',
-            cellClass: 'ag-center-aligned',
-            headerClass: 'ag-center-aligned',
-            cellRenderer: (params: any) => (params.node?.rowIndex ?? -1) + 1
-        })
-
-        // Cột thêm từng người - chỉ hiện ở tab non-members
-        if (activeTab === 'non-members') {
-            baseColumns.push({
-                headerName: t.enrollment.columns.add,
-                width: 65,
-                pinned: 'left',
-                cellClass: 'ag-center-aligned',
-                headerClass: 'ag-center-aligned',
-                cellRenderer: () => (
-                    <button
-                        className="flex items-center justify-center w-full h-full text-blue-600 hover:text-blue-800 cursor-pointer"
-                        title={t.enrollment.buttons.enroll}
-                    >
-                        <UserPlus className="w-4 h-4" />
-                    </button>
-                ),
-                onCellClicked: (params: any) => {
-                    setSelectedMember(params.data)
-                    setShowEnrollDialog(true)
-                }
-            })
+  const filteredData = useMemo(() => {
+    return sourceData.filter(e => {
+      return Object.entries(tableFilters).every(([key, values]) => {
+        if (!values || (values as any).length === 0) return true
+        const searchValues = values as string[]
+        let dataValue = ''
+        if (key === 'remark') {
+          dataValue = String(e.remark || e.notJoinedReason || '')
         } else {
-            baseColumns.push({
-                headerName: t.enrollment.columns.actions,
-                width: 85,
-                pinned: 'left',
-                cellClass: 'ag-center-aligned',
-                headerClass: 'ag-center-aligned',
-                cellRenderer: (params: any) => {
-                    // Check if member has resigned
-                    const isResigned = params.data.daThoiViec === true || params.data.daThoiViec === 1;
-
-                    return (
-                        <div className="flex items-center justify-center gap-1 w-full h-full">
-                            <button
-                                className={`p-1 rounded cursor-pointer ${isResigned ? 'text-gray-400 bg-gray-100 cursor-not-allowed' : 'text-yellow-600 hover:text-yellow-800 hover:bg-yellow-100'}`}
-                                title={t.enrollment.buttons.edit}
-                                onClick={(e) => {
-                                    if (isResigned) return;
-                                    e.stopPropagation()
-                                    setSelectedMember(params.data)
-                                    setShowEditDialog(true)
-                                }}
-                                disabled={isResigned}
-                            >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                            </button>
-                            <button
-                                className={`p-1 rounded cursor-pointer ${isResigned ? 'text-gray-400 bg-gray-100 cursor-not-allowed' : 'text-red-600 hover:text-red-800 hover:bg-red-100'}`}
-                                title={t.enrollment.buttons.delete}
-                                onClick={(e) => {
-                                    if (isResigned) return;
-                                    e.stopPropagation()
-                                    setMemberToDelete(params.data)
-                                    setShowDeleteConfirm(true)
-                                }}
-                                disabled={isResigned}
-                            >
-                                <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                        </div>
-                    )
-                }
-            })
+          const rawValue = (e as any)[key]
+          dataValue = rawValue !== null && rawValue !== undefined ? String(rawValue) : ''
         }
 
-        // Các cột thông tin
-        baseColumns.push(
-            { field: 'person_Name', headerName: t.enrollment.columns.fullName, width: 200, pinned: 'left', filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'department_Current', headerName: t.enrollment.columns.department, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'person_ID', headerName: t.enrollment.columns.personId, width: 120, pinned: 'left', filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'soQD', headerName: t.union.member.columns.decidedNumber, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'tenDT', headerName: t.enrollment.columns.religion, width: 120, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'nam', headerName: t.enrollment.columns.male, width: 80, filter: ListFilter, valueFormatter: (params: any) => params.value ? '✕' : '', wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'nu', headerName: t.enrollment.columns.female, width: 80, filter: ListFilter, valueFormatter: (params: any) => params.value ? '✕' : '', wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'birthday', headerName: t.enrollment.columns.birthday, width: 130, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'staying_Address', headerName: t.enrollment.columns.permanentAddress, width: 250, filter: true, wrapHeaderText: true, autoHeaderHeight: true, valueFormatter: (params: any) => params.value || '-' },
-            { field: 'staying_Address_F', headerName: t.enrollment.columns.permanentAddressFull || 'Permanent Address (Full)', width: 250, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'cmnd', headerName: t.enrollment.columns.cmnd, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'cccd', headerName: t.enrollment.columns.cccd, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'bank_Number', headerName: t.enrollment.columns.bankAccount, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'mobilephone_Number', headerName: t.enrollment.columns.mobile, width: 130, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'dang', headerName: t.enrollment.columns.party || 'Party', width: 100, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'chucvu', headerName: t.enrollment.columns.position, width: 150, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'chucVuCongDoan', headerName: t.union.member.columns.chucVuDoan, width: 150, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'ngayBoNhiem', headerName: t.union.member.columns.appoinmentDate, width: 150, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'hocVan', headerName: t.enrollment.columns.education, width: 120, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true, valueFormatter: (params: any) => params.value || '-' },
-            { field: 'chuyenMon', headerName: t.enrollment.columns.major, width: 150, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'chinhTri', headerName: t.enrollment.columns.politics, width: 120, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true, valueFormatter: (params: any) => params.value || '-' },
-            { field: 'date_Come_In', headerName: t.enrollment.columns.dateComeIn, width: 150, filter: ListFilter, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'signed_Contract_Date', headerName: t.union.member.columns.signContractDate, width: 150, filter: ListFilter, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'loaiHD', headerName: t.union.member.columns.contractName, width: 150, filter: ListFilter, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'ngayVaoDoan', headerName: t.enrollment.columns.dateJoinUnion, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true, cellClass: 'text-green-600 font-medium', valueFormatter: (params: any) => formatDate(params.value) },
-            { field: 'chuyenDen', headerName: t.union.member.columns.chuyenDen, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'chuyenDi', headerName: t.union.member.columns.chuyenDi, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'daThoiViec', headerName: t.union.member.columns.thoiViec, width: 120, filter: ListFilter, cellClass: 'ag-center-aligned', cellRenderer: (params: any) => <input type="checkbox" checked={params.value} disabled /> },
-            { field: 'date_Work_End', headerName: t.union.member.columns.ngayThoiViec, width: 150, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'theDoan', headerName: t.union.member.columns.theDoan, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'theDang', headerName: t.union.member.columns.theDang, width: 150, filter: true, wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'ngayVaoDang', headerName: t.union.member.columns.ngayVaoDang, width: 150, filter: true, valueFormatter: (params: any) => formatDate(params.value), wrapHeaderText: true, autoHeaderHeight: true },
-            { field: 'lyDoChuaKetNap', headerName: t.enrollment.columns.reasonNotJoined, width: 200, filter: true, wrapHeaderText: true, autoHeaderHeight: true, cellClass: 'text-red-600 italic', valueFormatter: (params: any) => params.value || '-' }
+        // Special handling for dates to allow searching by formatted string
+        if (['birthday', 'dateJoinUnion'].includes(key)) {
+          dataValue = formatDate(dataValue)
+        }
+
+        return searchValues.some(val =>
+          dataValue.toLowerCase().trim().includes(String(val).toLowerCase().trim())
         )
-        return baseColumns
-    }, [activeTab, t])
+      })
+    })
+  }, [sourceData, tableFilters])
 
-    const columns = useMemo<ColDef<EnrollmentMember>[]>(() => {
-        return allColumns.map(col => ({
-            ...col,
-            hide: col.field ? !columnVisibility.visibleColumns.has(col.field) : false
-        }))
-    }, [allColumns, columnVisibility.visibleColumns])
+  const paginatedData = useMemo(() => {
+    return filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  }, [filteredData, currentPage, pageSize])
 
-    const handleFilterInTable = () => {
-        if (activeTab === 'non-members') {
-            setNonMembersSearch(prev => ({ ...prev, text: prev.input }))
-        } else {
-            setJoinedMembersSearch(prev => ({ ...prev, text: prev.input }))
-        }
-    }
-
-    const handleSearch = () => {
-        if (activeTab === 'non-members') {
-            setNonMembersFetched(true)
-            setNonMembersSearch(prev => ({ ...prev, text: prev.input }))
-            reloadNon()
-        } else {
-            setJoinedMembersFetched(true)
-            setJoinedMembersSearch(prev => ({ ...prev, text: prev.input }))
-            reloadJoined()
-        }
-    }
-    const handleExportExcel = async () => {
-        const dataToExport = displayedData.length > 0 ? displayedData : filteredData
-        if (dataToExport.length === 0) {
-            toast({ title: t.enrollment.messages.error, description: t.enrollment.messages.noData, variant: 'destructive' })
-            return
-        }
-        setIsExporting(true)
-        await new Promise(resolve => setTimeout(resolve, 0))
-        try {
-            // Thêm cột STT vào data
-            const dataWithSTT = dataToExport.map((item, index) => ({
-                stt: index + 1,
-                ...item
-            }))
-
-            // Tạo cột STT đầu tiên
-            const sttColumn = {
-                field: 'stt',
-                headerName: t.enrollment.columns.stt || 'STT',
-                width: 50
-            }
-
-            const visibleCols = columns.filter(col => col.field && !col.hide)
-            const columnsData = [
-                sttColumn,
-                ...visibleCols.map(col => ({
-                    field: col.field,
-                    headerName: col.headerName?.split('\n')[0] || col.field,
-                    width: col.width || 100
-                }))
-            ]
-            const savedConfig = useExcelConfigStore.getState().config || undefined
-            const buffer = await exportToExcel(dataWithSTT, columnsData, 'Danh Sach', savedConfig)
-            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-            const url = window.URL.createObjectURL(blob)
-            const link = document.createElement('a')
-            link.href = url
-            link.download = activeTab === 'non-members' ? `DS_ChuaKetNap_${new Date().toISOString().split('T')[0]}.xlsx` : `DS_DaKetNap_${new Date().toISOString().split('T')[0]}.xlsx`
-            document.body.appendChild(link)
-            link.click()
-            document.body.removeChild(link)
-            window.URL.revokeObjectURL(url)
-            toast({ title: t.enrollment.messages.success, description: t.enrollment.messages.exportSuccess, variant: 'success' })
-        } catch (error) {
-            toast({ title: t.enrollment.messages.error, description: t.enrollment.messages.exportFailed, variant: 'destructive' })
-        } finally {
-            setIsExporting(false)
-        }
-    }
-
+  const renderHeader = (title: string) => {
+    if (!title || typeof title !== 'string') return title
+    const lines = title.split('\n')
+    if (lines.length <= 1) return title
     return (
-        <>
-            <style>
-                {TABLE_HEADER_STYLE}
-                {`
-          .ag-header-cell-text {
-            white-space: pre-line !important;
-            line-height: 1.2 !important;
-          }
-        `}
-            </style>
-
-            {/* Loading Overlay - chỉ cho Export */}
-
-
-            <div className="flex flex-col h-full bg-white relative p-2">
-                {(isExporting || (shouldFetch && isLoading)) && (
-                    <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
-                        <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
-                            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-                            <span className="text-sm font-medium text-gray-700">
-                                {isExporting ? t.enrollment.buttons.exporting : t.enrollment.buttons.loading}
-                            </span>
-                        </div>
-                    </div>
-                )}
-                {/* Tabs giống unionCare */}
-                <div className="relative mb-2 px-0.5">
-                    <div className="flex gap-4 border-b-2 border-gray-200">
-                        <button
-                            onClick={() => setActiveTab('non-members')}
-                            className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${activeTab === 'non-members'
-                                ? 'text-red-600'
-                                : 'text-gray-500 hover:text-gray-700'
-                                }`}
-                        >
-                            <span className="flex items-center gap-1.5">
-                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>
-                                {t.enrollment.tabs.nonMembers}
-                            </span>
-                            {activeTab === 'non-members' && (
-                                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600 rounded-t" />
-                            )}
-                        </button>
-                        <button
-                            onClick={() => setActiveTab('joined-members')}
-                            className={`pb-2 px-0.5 text-xs font-semibold transition-all relative ${activeTab === 'joined-members'
-                                ? 'text-red-600'
-                                : 'text-gray-500 hover:text-gray-700'
-                                }`}
-                        >
-                            <span className="flex items-center gap-1.5">
-                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                {t.enrollment.tabs.joinedMembers}
-                            </span>
-                            {activeTab === 'joined-members' && (
-                                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-red-600 rounded-t" />
-                            )}
-                        </button>
-                    </div>
-                </div>
-
-                <div className="flex justify-between items-center mb-1 pb-1 gap-2">
-                    <div className="flex gap-1.5 items-center">
-                        <ColumnSelector
-                            columns={allColumns}
-                            visibleColumns={columnVisibility.visibleColumns}
-                            onToggleColumn={columnVisibility.toggleColumn}
-                            showSidebar={columnVisibility.showColumnSidebar}
-                            sidebarRef={columnVisibility.sidebarRef}
-                            buttonRef={columnVisibility.buttonRef}
-                            onToggleSidebar={columnVisibility.setShowColumnSidebar}
-                        />
-                        <div className="relative">
-                            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-                            <input
-                                type="text"
-                                placeholder={t.enrollment.placeholders.search}
-                                value={searchInput}
-                                onChange={(e) => setSearchInput(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                        e.preventDefault()
-                                        handleFilterInTable()
-                                    }
-                                }}
-                                className="pl-8 pr-3 py-1 border border-gray-300 rounded text-xs focus:outline-none focus:ring-1 focus:ring-gray-400 placeholder-gray-400 w-64 h-8"
-                            />
-                        </div>
-                        <Button
-                            onClick={handleSearch}
-                            size="sm"
-                            className="!px-2 !py-1 !h-8 !text-xs !bg-red-600 hover:!bg-red-700 !text-white"
-                        >
-                            <Search className="h-3.5 w-3.5 mr-1" />
-                            {t.enrollment.buttons.search}
-                        </Button>
-                    </div>
-                    <div className="flex gap-1.5 items-center">
-                        {selectedCount > 0 && activeTab === 'non-members' && (
-                            <Button
-                                onClick={() => setShowBulkEnrollDialog(true)}
-                                size="sm"
-                                className="!px-2 !py-1 !h-8 !text-xs !bg-blue-600 hover:!bg-blue-700 !text-white"
-                            >
-                                <UserPlus className="h-3.5 w-3.5 mr-1" />
-                                {t.enrollment.buttons.enroll} {selectedCount}
-                            </Button>
-                        )}
-                        {activeTab === 'non-members' && (
-                            <Button
-                                onClick={() => setShowBulkImportDialog(true)}
-                                size="sm"
-                                className="!px-2 !py-1 !h-8 !text-xs !bg-purple-600 hover:!bg-purple-700 !text-white"
-                            >
-                                <UserPlus className="h-3.5 w-3.5 mr-1" />
-                                {t.enrollment.buttons.importCard}
-                            </Button>
-                        )}
-                        {selectedCount > 0 && activeTab === 'joined-members' && (
-                            <>
-                                <Button
-                                    onClick={() => setShowBulkEditDialog(true)}
-                                    size="sm"
-                                    className="!px-2 !py-1 !h-8 !text-xs !bg-yellow-600 hover:!bg-yellow-700 !text-white"
-                                >
-                                    <svg className="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                                    {t.enrollment.buttons.edit} {selectedCount}
-                                </Button>
-                                <Button
-                                    onClick={() => setShowDeleteConfirm(true)}
-                                    size="sm"
-                                    className="!px-2 !py-1 !h-8 !text-xs !bg-red-600 hover:!bg-red-700 !text-white"
-                                >
-                                    <Trash2 className="h-3.5 w-3.5 mr-1" />
-                                    {t.enrollment.buttons.delete} {selectedCount}
-                                </Button>
-                            </>
-                        )}
-                        <Button
-                            onClick={handleExportExcel}
-                            size="sm"
-                            className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
-                            disabled={!shouldFetch || (filteredData.length === 0 && sourceData.length === 0) || isExporting}
-                        >
-                            <Download className="h-3.5 w-3.5 mr-1" />
-                            {isExporting ? t.enrollment.buttons.exporting : t.enrollment.buttons.export}
-                        </Button>
-                    </div>
-                </div>
-
-
-                <>
-                    <StandardDataTable
-                        key={`enrollment-table-${activeTab}`}
-                        rowData={filteredData}
-                        columnDefs={columns}
-                        paginationPageSize={ITEMS_PER_PAGE}
-                        emptyMessage={t.enrollment.buttons.pleaseClickSearch}
-                        onFilterChanged={(data) => setDisplayedData(data)}
-                        onGridReady={(params) => {
-                            gridApiRef.current = params.api
-                        }}
-                        onSelectionChanged={handleSelectionChanged}
-                        rowSelection={{
-                            mode: 'multiRow',
-                            checkboxes: true,
-                            headerCheckbox: true,
-                            enableClickSelection: false,
-                            isRowSelectable: (node: any) => {
-                                const data = node.data;
-                                // Prevent selection if member has resigned
-                                return !(data.daThoiViec === true || data.daThoiViec === 1);
-                            }
-                        }}
-                        selectionColumnDef={selectionColumnDef}
-                    />
-                    <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
-                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
-                            <span className="text-xs font-bold text-gray-700">{t.enrollment.stats.totalMale}</span>
-                            <span className="text-sm font-bold text-blue-600">
-                                {displayedData.length > 0
-                                    ? displayedData.filter(item => item.nam).length.toLocaleString('vi-VN')
-                                    : filteredData.filter(item => item.nam).length.toLocaleString('vi-VN')}
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-pink-500">
-                            <span className="text-xs font-bold text-gray-700">{t.enrollment.stats.totalFemale}</span>
-                            <span className="text-sm font-bold text-pink-600">
-                                {displayedData.length > 0
-                                    ? displayedData.filter(item => item.nu).length.toLocaleString('vi-VN')
-                                    : filteredData.filter(item => item.nu).length.toLocaleString('vi-VN')}
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-green-500">
-                            <span className="text-xs font-bold text-gray-700">{t.enrollment.stats.total}</span>
-                            <span className="text-sm font-bold text-green-600">
-                                {displayedData.length > 0
-                                    ? displayedData.length.toLocaleString('vi-VN')
-                                    : filteredData.length.toLocaleString('vi-VN')}
-                            </span>
-                        </div>
-                    </div>
-                </>
-
-            </div>
-
-            {/* Dialog kết nạp đoàn viên */}
-            <EnrollUnionMemberDialog
-                open={showEnrollDialog}
-                onOpenChange={setShowEnrollDialog}
-                memberData={selectedMember}
-                onSuccess={() => {
-                    reloadNon()
-                    setSelectedMember(null)
-                }}
-            />
-
-            <BulkEnrollDialog
-                open={showBulkEnrollDialog}
-                onOpenChange={setShowBulkEnrollDialog}
-                members={selectedMembers}
-                onSuccess={() => {
-                    reloadNon()
-                    setSelectedMembers([])
-                    setSelectedCount(0)
-                    if (gridApiRef.current) {
-                        gridApiRef.current.deselectAll()
-                    }
-                }}
-            />
-
-            <BulkImportDialog
-                open={showBulkImportDialog}
-                onOpenChange={setShowBulkImportDialog}
-                onSuccess={() => {
-                    reloadNon()
-                }}
-            />
-
-            {/* Dialog chỉnh sửa đoàn viên */}
-            <EditUnionMemberDialog
-                open={showEditDialog}
-                onOpenChange={setShowEditDialog}
-                memberData={selectedMember}
-                onSuccess={(updatedMember) => {
-                    if (updatedMember) {
-                        // Cập nhật lại dòng dữ liệu trong bảng UI ngay lập tức
-                        if (gridApiRef.current) {
-                            gridApiRef.current.applyTransaction({ update: [updatedMember] })
-                        }
-
-                        // Cập nhật React Query cache để dữ liệu đồng bộ
-                        queryClient.setQueryData(['union-enrollment', 'joined-members'], (oldData: any[]) => {
-                            if (!oldData) return [updatedMember]
-                            return oldData.map(item =>
-                                (item.person_ID === updatedMember.person_ID) ? updatedMember : item
-                            )
-                        })
-
-                        setDisplayedData(prev => prev.map(item =>
-                            (item.person_ID === updatedMember.person_ID) ? updatedMember : item
-                        ))
-                    } else {
-                        reloadJoined()
-                    }
-                    setSelectedMember(null)
-                }}
-            />
-
-            {/* Dialog chỉnh sửa hàng loạt */}
-            <BulkEditDialog
-                open={showBulkEditDialog}
-                onOpenChange={setShowBulkEditDialog}
-                members={selectedMembers}
-                onSuccess={() => {
-                    reloadJoined()
-                    setSelectedMembers([])
-                    setSelectedCount(0)
-                    if (gridApiRef.current) {
-                        gridApiRef.current.deselectAll()
-                    }
-                }}
-            />
-
-            {/* Dialog xác nhận xóa */}
-            {showDeleteConfirm && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-lg p-4 w-96 shadow-lg">
-                        <h2 className="text-sm font-bold mb-2 text-red-600">{t.enrollment.dialog.deleteConfirmTitle}</h2>
-                        <p className="text-xs text-gray-600 mb-4">
-                            {memberToDelete
-                                ? t.enrollment.dialog.deleteMemberConfirm.replace('{name}', memberToDelete.person_Name)
-                                : t.enrollment.dialog.deleteBulkConfirm.replace('{count}', String(selectedCount))
-                            }
-                        </p>
-                        <div className="flex gap-2 justify-end">
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                    setShowDeleteConfirm(false)
-                                    setMemberToDelete(null)
-                                }}
-                                disabled={isDeleting}
-                            >
-                                {t.enrollment.buttons.cancel}
-                            </Button>
-                            <Button
-                                size="sm"
-                                className="!bg-red-600 hover:!bg-red-700"
-                                disabled={isDeleting}
-                                onClick={async () => {
-                                    setIsDeleting(true)
-                                    try {
-                                        const membersToDelete = memberToDelete ? [memberToDelete] : selectedMembers
-                                        let successCount = 0
-                                        let errorCount = 0
-                                        for (const member of membersToDelete) {
-                                            try {
-                                                const serialKey = member.person_Serial_Key || member.person_ID || (member as any).personSerialKey
-                                                await deleteUnionMemberApi(serialKey)
-                                                successCount++
-                                            } catch (e) {
-                                                errorCount++
-                                            }
-                                        }
-                                        if (successCount > 0) {
-                                            toast({
-                                                title: t.enrollment.messages.success,
-                                                description: errorCount > 0
-                                                    ? t.enrollment.messages.deletePartialSuccess.replace('{success}', String(successCount)).replace('{error}', String(errorCount))
-                                                    : t.enrollment.messages.deleteSuccess.replace('{success}', String(successCount)),
-                                                variant: successCount > 0 && errorCount === 0 ? 'success' : 'default'
-                                            })
-                                            reloadJoined()
-                                        } else if (errorCount > 0) {
-                                            toast({
-                                                title: t.enrollment.messages.error,
-                                                description: t.enrollment.messages.deleteFailed,
-                                                variant: 'destructive'
-                                            })
-                                        }
-                                    } catch (error: any) {
-                                        toast({
-                                            title: t.enrollment.messages.error,
-                                            description: error.response?.data?.messageVi || t.enrollment.messages.deleteFailed,
-                                            variant: 'destructive'
-                                        })
-                                    } finally {
-                                        setIsDeleting(false)
-                                        setShowDeleteConfirm(false)
-                                        setMemberToDelete(null)
-                                        setSelectedMembers([])
-                                        setSelectedCount(0)
-                                        if (gridApiRef.current) {
-                                            gridApiRef.current.deselectAll()
-                                        }
-                                    }
-                                }}
-                            >
-                                {isDeleting ? t.enrollment.buttons.deleting : t.enrollment.buttons.delete}
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
-        </>
+      <div className="flex flex-col leading-[1.2] py-1">
+        <span className="whitespace-nowrap text-[11px] font-semibold">{lines[0]}</span>
+        <span className="text-[10px] font-normal text-gray-500 whitespace-nowrap">{lines[1]}</span>
+      </div>
     )
+  }
+
+  const columns = useMemo(() => {
+    const cols = [
+      {
+        title: renderHeader(activeFilters.activeTab === 'non-members' ? t.union.common.add : t.union.common.actions),
+        key: 'actions',
+        width: 80,
+        fixed: 'left' as const,
+        align: 'center' as const,
+        render: (_: any, record: EnrollmentMember) => {
+          const isResigned = !!record.isRetired
+          if (activeFilters.activeTab === 'non-members') {
+            return (
+              <Tooltip title={t.enrollment.buttons.enroll} mouseEnterDelay={0.2} arrow={false}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<UserPlus size={14} strokeWidth={2} />}
+                  style={{ color: '#2563eb' }}
+                  className="hover:!text-[#1d4ed8] hover:bg-blue-50 h-7 w-7 flex items-center justify-center rounded-md transition-colors mx-auto"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setSelectedMember(record)
+                    setShowEnrollDialog(true)
+                  }}
+                />
+              </Tooltip>
+            )
+          }
+          return (
+            <div className="flex items-center justify-center gap-1">
+              <Tooltip title={t.enrollment.buttons.edit} mouseEnterDelay={0.2} arrow={false}>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<Edit3 size={14} strokeWidth={2} />}
+                  style={{ color: isResigned ? '#d1d5db' : '#2563eb' }}
+                  className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${isResigned ? '' : 'hover:!text-[#1d4ed8] hover:bg-blue-50'}`}
+                  disabled={isResigned}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setSelectedMember(record)
+                    setShowEditDialog(true)
+                  }}
+                />
+              </Tooltip>
+              <Popconfirm
+                title={t.enrollment.dialog.deleteConfirmTitle}
+                description={t.enrollment.dialog.deleteMemberConfirm.replace('{name}', record.personName)}
+                onConfirm={async (e) => {
+                  e?.stopPropagation()
+                  setIsDeleting(true)
+                  try {
+                    await deleteUnionMemberApi(record.personSerialKey || record.personId)
+                    message.success(t.enrollment.messages.deleteSuccess.replace('{success}', '1'))
+                    handleReload()
+                  } catch (err) {
+                    message.error(t.enrollment.messages.deleteFailed)
+                  } finally {
+                    setIsDeleting(false)
+                  }
+                }}
+                onCancel={(e) => e?.stopPropagation()}
+                okText={t.enrollment.buttons.delete}
+                cancelText={t.enrollment.buttons.cancel}
+                okButtonProps={{ danger: true, loading: isDeleting }}
+              >
+                <Tooltip title={t.enrollment.buttons.delete} mouseEnterDelay={0.2} arrow={false}>
+                  <Button
+                    type="text"
+                    size="small"
+                    danger
+                    icon={<Trash2 size={14} strokeWidth={2} />}
+                    style={{ color: isResigned ? '#d1d5db' : '#dc2626' }}
+                    className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${isResigned ? '' : 'hover:!text-[#991b1b] hover:bg-red-50'}`}
+                    disabled={isResigned}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </Tooltip>
+              </Popconfirm>
+            </div>
+          )
+        }
+      },
+      {
+        title: renderHeader(t.enrollment.columns.personId), dataIndex: 'personId', key: 'personId', width: 100, fixed: 'left' as const,
+        sorter: (a: EnrollmentMember, b: EnrollmentMember) => a.personId.localeCompare(b.personId),
+        ...renderSearchFilter('Tìm mã NV...')
+      },
+      {
+        title: renderHeader(t.enrollment.columns.fullName), dataIndex: 'personName', key: 'personName', width: 200, fixed: 'left' as const,
+        sorter: (a: EnrollmentMember, b: EnrollmentMember) => a.personName.localeCompare(b.personName),
+        ...renderSearchFilter('Tìm tên...')
+      },
+      {
+        title: renderHeader(t.enrollment.columns.department), dataIndex: 'departmentCurrent', key: 'departmentCurrent', width: 150,
+        ...renderSearchFilter('Tìm bộ phận...')
+      },
+      { title: renderHeader(t.union.member.columns.decidedNumber), dataIndex: 'decidedNumber', key: 'decidedNumber', width: 120 },
+      {
+        title: renderHeader(t.enrollment.columns.birthday),
+        dataIndex: 'birthday',
+        key: 'birthday',
+        width: 110,
+        align: 'center' as const,
+        render: (v: any) => formatDate(v),
+        ...renderDateFilter()
+      },
+      {
+        title: renderHeader(t.enrollment.columns.male), dataIndex: 'male', key: 'male', width: 70, align: 'center' as const,
+        render: (v: any) => {
+          const s = String(v || '').trim().toUpperCase()
+          return (s === 'X' || s === 'V' || s === '1' || s === 'TRUE' || s === 'Y') ? <span className="font-bold text-gray-700">✕</span> : ''
+        }
+      },
+      {
+        title: renderHeader(t.enrollment.columns.female), dataIndex: 'female', key: 'female', width: 70, align: 'center' as const,
+        render: (v: any) => {
+          const s = String(v || '').trim().toUpperCase()
+          return (s === 'X' || s === 'V' || s === '1' || s === 'TRUE' || s === 'Y') ? <span className="font-bold text-gray-700">✕</span> : ''
+        }
+      },
+      {
+        title: renderHeader(t.enrollment.columns.cccd), dataIndex: 'cccd', key: 'cccd', width: 140,
+        ...renderSearchFilter('Tìm CCCD...')
+      },
+      {
+        title: renderHeader(t.enrollment.columns.cmnd), dataIndex: 'id', key: 'id', width: 140,
+        ...renderSearchFilter('Tìm CMND...')
+      },
+      { title: renderHeader(t.enrollment.columns.bankAccount), dataIndex: 'bankNumber', key: 'bankNumber', width: 140 },
+      { title: renderHeader(t.enrollment.columns.mobile), dataIndex: 'mobilephoneNumber', key: 'mobilephoneNumber', width: 120 },
+      { title: renderHeader(t.union.member.columns.nationName), dataIndex: 'nationName', key: 'nationName', width: 100 },
+      { title: renderHeader(t.enrollment.columns.religion), dataIndex: 'religionName', key: 'religionName', width: 120 },
+      { title: renderHeader(t.enrollment.columns.education), dataIndex: 'education', key: 'education', width: 130 },
+      { title: renderHeader(t.enrollment.columns.major), dataIndex: 'qualificationName', key: 'qualificationName', width: 150 },
+      { title: renderHeader(t.enrollment.columns.politics), dataIndex: 'politicalLevel', key: 'politicalLevel', width: 140 },
+      {
+        title: renderHeader(t.enrollment.columns.permanentAddress), dataIndex: 'homeAddress', key: 'homeAddress', width: 250,
+        ...renderSearchFilter('Tìm địa chỉ...')
+      },
+      {
+        title: renderHeader(t.union.member.columns.dateComeIn),
+        dataIndex: 'dateComeIn',
+        key: 'dateComeIn',
+        width: 120,
+        align: 'center' as const,
+        render: (v: any) => formatDate(v),
+        ...renderDateFilter()
+      },
+      { title: renderHeader(t.union.member.columns.chucVuDang), dataIndex: 'partyPosition', key: 'partyPosition', width: 160 },
+      { title: renderHeader(t.union.member.columns.chucVuDoan), dataIndex: 'positionUnion', key: 'positionUnion', width: 160 },
+      {
+        title: renderHeader(t.enrollment.columns.dateJoinUnion),
+        dataIndex: 'dateJoinUnion',
+        key: 'dateJoinUnion',
+        width: 130,
+        align: 'center' as const,
+        render: (v: any) => <span className="text-emerald-600 font-medium">{formatDate(v)}</span>,
+        ...renderDateFilter()
+      },
+      {
+        title: renderHeader(t.union.member.columns.thoiViec), dataIndex: 'isRetired', key: 'isRetired', width: 90, align: 'center' as const,
+        render: (v: any) => v ? <span className="font-bold text-blue-600">✕</span> : ''
+      },
+      {
+        title: renderHeader(activeFilters.activeTab === 'non-members' ? "Lý do chưa kết nạp\n未入会原因" : "Ghi chú\n备注"),
+        dataIndex: activeFilters.activeTab === 'non-members' ? 'notJoinedReason' : 'remark',
+        key: 'remark',
+        width: 220,
+        ...renderSearchFilter('Tìm ghi chú...'),
+        render: (v: any, record: EnrollmentMember) => <span className="text-gray-600 italic">{record.remark || record.notJoinedReason}</span>
+      }
+    ]
+    return cols.map(col => ({
+      ...col,
+      filteredValue: tableFilters[(col as any).key || (col as any).dataIndex] || null
+    }))
+  }, [activeFilters.activeTab, t, isDeleting, message, tableFilters])
+
+  const { visibleColumns, renderVisibilityControl } = useColumnVisibility(columns as any)
+  const tableColumns = visibleColumns.map(col => col)
+  const totalWidth = visibleColumns.reduce((acc, col) => acc + (parseFloat(String(col.width)) || 150), 0)
+
+  const handleExportExcel = async () => {
+    if (filteredData.length === 0) {
+      message.warning(t.enrollment.messages.noData)
+      return
+    }
+    setIsExporting(true)
+    try {
+      const { downloadExcelWithSavedConfig } = await import('@/shared/utils/excelExport')
+      const dataWithSTT = filteredData.map((item, index) => ({ stt: index + 1, ...item }))
+
+      // Helper to extract text from JSX titles
+      const getExcelText = (node: any): string => {
+        if (!node) return ''
+        if (typeof node === 'string') return node.replace(/\n/g, ' ')
+        if (Array.isArray(node)) return node.map(getExcelText).join(' ')
+        if (node.props && node.props.children) return getExcelText(node.props.children)
+        return ''
+      }
+
+      const cols = [
+        { field: 'stt', headerName: 'STT', width: 50 },
+        ...tableColumns.filter(c => c.key !== 'actions').map(c => {
+          const field = String(c.dataIndex || c.key)
+          return {
+            field,
+            headerName: getExcelText(c.title),
+            width: (parseFloat(String(c.width)) || 100),
+            valueFormatter: (val: any, record: EnrollmentMember) => {
+              // Special formatting for boolean/status columns to match UI
+              if (field === 'male' || field === 'female' || field === 'isRetired') {
+                return val ? '✕' : ''
+              }
+              if (field === 'remark') {
+                return record.remark || record.notJoinedReason || ''
+              }
+              if (field === 'birthday' || field === 'dateJoinUnion') {
+                return val ? dayjs(val).format('DD/MM/YYYY') : ''
+              }
+              return val
+            }
+          }
+        })
+      ]
+
+      await downloadExcelWithSavedConfig(
+        dataWithSTT,
+        cols,
+        `${activeTab === 'non-members' ? 'ChuaKetNap' : 'DaKetNap'}_${new Date().toISOString().split('T')[0]}`,
+        { sheetName: activeTab === 'non-members' ? 'Non-Members' : 'Members' }
+      )
+
+      message.success(t.enrollment.messages.exportSuccess)
+    } catch (error) {
+      message.error(t.enrollment.messages.exportFailed)
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  const stats = useMemo(() => {
+    const isChecked = (val: any) => {
+      const s = String(val || '').trim().toUpperCase()
+      return s === 'X' || s === 'V' || s === '1' || s === 'TRUE' || s === 'Y'
+    }
+    return {
+      male: filteredData.filter(item => isChecked(item.male)).length,
+      female: filteredData.filter(item => isChecked(item.female)).length,
+      total: filteredData.length
+    }
+  }, [filteredData])
+
+  return (
+    <div className="flex flex-col h-full bg-white relative overflow-hidden font-sans text-gray-900">
+      {/* Toolbar */}
+      <div className="shrink-0 px-4 py-1.5 flex items-center border-b border-gray-200 bg-white z-10">
+        <div className="flex items-center gap-3">
+          <Radio.Group
+            size="small"
+            buttonStyle="solid"
+            value={activeTab}
+            onChange={(e) => handleTabChange(e.target.value)}
+            className="hrm-radio-group-modern"
+          >
+            <Radio.Button value="non-members" className="h-[30px] leading-[28px] text-[12px]">
+              <div className="flex items-center gap-1.5 px-1">
+                <ListTodo size={14} />
+                <span>{t.enrollment.tabs.nonMembers}</span>
+              </div>
+            </Radio.Button>
+            <Radio.Button value="joined-members" className="h-[30px] leading-[28px] text-[12px]">
+              <div className="flex items-center gap-1.5 px-1">
+                <CheckCircle2 size={14} />
+                <span>{t.enrollment.tabs.joinedMembers}</span>
+              </div>
+            </Radio.Button>
+          </Radio.Group>
+
+          <div className="w-px h-4 bg-gray-300 mx-1" />
+          {renderVisibilityControl({ iconOnly: true })}
+          <div className="w-px h-4 bg-gray-300 mx-1" />
+          <Button
+            type="primary"
+            size="small"
+            icon={<Search size={14} />}
+            onClick={handleSearch}
+            loading={isLoading}
+            className="h-[30px] px-4 text-[12px] font-bold shadow-sm rounded-md"
+            style={{ background: THEME_COLOR, borderColor: THEME_COLOR }}
+          >
+            {t.enrollment.buttons.search}
+          </Button>
+        </div>
+
+        <div className="flex-1" />
+
+        <div className="flex items-center gap-2">
+          {selectedMembers.length > 0 && activeTab === 'non-members' && (
+            <Button
+              type="primary"
+              icon={<UserPlus size={14} />}
+              onClick={() => setShowBulkEnrollDialog(true)}
+              size="small"
+              className="h-[30px] px-3 text-[12px]"
+              style={{ background: '#2563eb', borderColor: '#2563eb' }}
+            >
+              {t.enrollment.buttons.enroll} ({selectedMembers.length})
+            </Button>
+          )}
+
+          {activeTab === 'non-members' && (
+            <Button
+              icon={<Upload size={14} />}
+              onClick={() => setShowBulkImportDialog(true)}
+              size="small"
+              className="h-[30px] px-3 text-[12px]"
+            >
+              {t.enrollment.buttons.importCard}
+            </Button>
+          )}
+
+          {selectedMembers.length > 0 && activeTab === 'joined-members' && (
+            <>
+              <Button
+                icon={<Edit3 size={14} />}
+                onClick={() => setShowBulkEditDialog(true)}
+                size="small"
+                className="h-[30px] px-3 text-[12px]"
+              >
+                {t.enrollment.buttons.edit} ({selectedMembers.length})
+              </Button>
+              <Popconfirm
+                title={t.enrollment.dialog.deleteConfirmTitle}
+                description={t.enrollment.messages.deleteSuccess.replace('{success}', String(selectedMembers.length)).replace('thành công', 'người được chọn?')}
+                onConfirm={async () => {
+                  setIsDeleting(true)
+                  let successCount = 0
+                  for (const member of selectedMembers) {
+                    try {
+                      await deleteUnionMemberApi(member.personSerialKey || member.personId)
+                      successCount++
+                    } catch { }
+                  }
+                  setIsDeleting(false)
+                  if (successCount > 0) {
+                    message.success(t.enrollment.messages.deleteSuccess.replace('{success}', String(successCount)))
+                    handleReload()
+                    setSelectedMembers([])
+                  } else {
+                    message.error(t.enrollment.messages.deleteFailed)
+                  }
+                }}
+                okText={t.enrollment.buttons.delete}
+                cancelText={t.enrollment.buttons.cancel}
+                okButtonProps={{ danger: true, loading: isDeleting }}
+              >
+                <Button
+                  danger
+                  icon={<Trash2 size={14} />}
+                  size="small"
+                  loading={isDeleting}
+                  className="h-[30px] px-3 text-[12px]"
+                >
+                  {t.enrollment.buttons.delete} ({selectedMembers.length})
+                </Button>
+              </Popconfirm>
+            </>
+          )}
+
+          <Button
+            size="small"
+            icon={<Download size={14} />}
+            className="h-[30px] px-3 text-[12px]"
+            onClick={handleExportExcel}
+            disabled={filteredData.length === 0 || isExporting}
+          >
+            {t.enrollment.buttons.export}
+          </Button>
+        </div>
+      </div>
+
+      <div ref={tableWrapperRef} className="flex-1 min-h-0 bg-white relative">
+        {isLoading ? (
+          <div className="h-full flex items-center justify-center">
+            <Spin tip={t.union.common.loading} size="large" />
+          </div>
+        ) : activeFilters.searchTrigger > 0 && (filteredData.length > 0 || Object.values(tableFilters).some(v => (v as any)?.length > 0)) ? (
+          <Table
+            columns={tableColumns}
+            dataSource={paginatedData}
+            rowKey="personId"
+            loading={isExporting}
+            size="small"
+            pagination={false}
+            scroll={{ x: totalWidth, y: Math.max(tableBodyHeight - 58, 100) }}
+            style={{ ['--category-scroll-y' as string]: `${Math.max(tableBodyHeight - 58, 100)}px` }}
+            sticky
+            bordered
+            className="category-table"
+            rowClassName={(record) => `group ${record.isRetired ? 'bg-gray-50' : ''}`}
+            onChange={(_pagination, filters) => setTableFilters(filters as any)}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={t.union.common.noData}
+                />
+              )
+            }}
+            rowSelection={{
+              type: 'checkbox',
+              selectedRowKeys: selectedMembers.map(m => m.personId),
+              onChange: (_, selectedRows) => setSelectedMembers(selectedRows),
+              getCheckboxProps: (record) => ({
+                disabled: !!record.isRetired
+              }),
+              columnWidth: 40,
+              fixed: true
+            }}
+          />
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center">
+            <Empty
+              image={Empty.PRESENTED_IMAGE_DEFAULT}
+              description={
+                <span className="text-gray-400 text-[13px] font-medium">
+                  {activeFilters.searchTrigger > 0 ? t.union.common.noData : t.enrollment.buttons.pleaseClickSearch}
+                </span>
+              }
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Footer / Pagination */}
+      {activeFilters.searchTrigger > 0 && (
+        <div className="shrink-0 px-4 py-1.5 bg-white border-t border-gray-200 flex items-center justify-between z-10">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 text-[13px] text-gray-500">
+              <Users size={14} />
+              <span>
+                {t.union.common.showing}{' '}
+                <strong className="text-gray-700">
+                  {filteredData.length > 0 ? Math.min((currentPage - 1) * pageSize + 1, filteredData.length) : 0}-
+                  {Math.min(currentPage * pageSize, filteredData.length)}
+                </strong>{' '}
+                {t.union.common.of} <strong className="text-gray-700">{filteredData.length}</strong>
+              </span>
+            </div>
+            <div className="h-4 w-px bg-gray-300" />
+            <div className="flex items-center gap-3 text-[12px]">
+              <span className="text-blue-600 font-medium">{t.enrollment.stats.totalMale}: <strong className="text-blue-700">{stats.male.toLocaleString()}</strong></span>
+              <span className="text-pink-600 font-medium">{t.enrollment.stats.totalFemale}: <strong className="text-pink-700">{stats.female.toLocaleString()}</strong></span>
+            </div>
+          </div>
+
+          <Pagination
+            current={currentPage}
+            pageSize={pageSize}
+            total={filteredData.length}
+            pageSizeOptions={['50', '100', '200', '500']}
+            showSizeChanger
+            size="small"
+            onChange={(p, s) => { setCurrentPage(p); setPageSize(s); }}
+            className="custom-pagination"
+          />
+        </div>
+      )}
+
+      {/* Dialogs */}
+      <EnrollUnionMemberDialog
+        open={showEnrollDialog}
+        onOpenChange={setShowEnrollDialog}
+        memberData={selectedMember}
+        onSuccess={() => { handleReload(); setSelectedMember(null); }}
+      />
+      <BulkEnrollDialog
+        open={showBulkEnrollDialog}
+        onOpenChange={setShowBulkEnrollDialog}
+        members={selectedMembers}
+        onSuccess={() => { handleReload(); setSelectedMembers([]); }}
+      />
+      <BulkImportDialog
+        open={showBulkImportDialog}
+        onOpenChange={setShowBulkImportDialog}
+        onSuccess={() => { handleReload(); }}
+      />
+      <EditUnionMemberDialog
+        open={showEditDialog}
+        onOpenChange={setShowEditDialog}
+        memberData={selectedMember}
+        onSuccess={() => { handleReload(); setSelectedMember(null); }}
+      />
+      <BulkEditDialog
+        open={showBulkEditDialog}
+        onOpenChange={setShowBulkEditDialog}
+        members={selectedMembers}
+        onSuccess={() => { handleReload(); setSelectedMembers([]); }}
+      />
+    </div>
+  )
 })
 
 export default EnrollmentPage
+

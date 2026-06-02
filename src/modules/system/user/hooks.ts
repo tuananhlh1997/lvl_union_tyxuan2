@@ -41,8 +41,8 @@ export const useRegisterUser = () => {
 export const useUpdateUser = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ user_ID, data }: { user_ID: string; data: Parameters<typeof updateUserApi>[1] }) =>
-      updateUserApi(user_ID, data),
+    mutationFn: ({ userId, data }: { userId: string; data: Parameters<typeof updateUserApi>[1] }) =>
+      updateUserApi(userId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.user.list() })
     },
@@ -62,8 +62,8 @@ export const useDeleteUser = () => {
 export const useToggleLockUser = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ user_ID, is_Lock }: { user_ID: string; is_Lock: boolean }) =>
-      toggleLockUserApi(user_ID, is_Lock),
+    mutationFn: (data: Parameters<typeof toggleLockUserApi>[0]) =>
+      toggleLockUserApi(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.user.list() })
     },

@@ -2,13 +2,13 @@
  * Interface cho thông tin người dùng
  */
 export interface User {
-  user_ID: string;
+  userId: string;
   fullName: string;
-  is_Admin: boolean;
-  start_Date: string;
-  leave_Date: string;
-  login_Date: string;
-  is_Lock: boolean;
+  isAdmin: boolean;
+  startDate: string;
+  leaveDate: string;
+  loginDate: string;
+  isLock: boolean;
   roles: string;
 }
 
@@ -31,7 +31,7 @@ export interface LoginResponse {
  * Request gửi lên khi đăng nhập
  */
 export interface LoginRequest {
-  user_ID: string;
+  userId: string;
   password: string;
 }
 

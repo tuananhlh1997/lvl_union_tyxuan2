@@ -1,252 +1,355 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { StandardDataTable, TABLE_HEADER_STYLE } from '@/shared/components'
-import type { ColDef } from 'ag-grid-community'
-import { Button } from '@/components/ui/button'
-import { Combobox } from '@/components/ui/combobox'
-import { Download, Loader2, FileDown, Upload } from 'lucide-react'
+import { useState, useMemo, useEffect, useRef, memo } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Table, Empty, Select, Button, Radio, App, Tooltip } from 'antd'
+import { Download, FileDown, Upload, Search, Calendar, Activity, Wallet, RefreshCw } from 'lucide-react'
 import { getUnionFundApi, downloadUnionActivityFile, type UnionFund } from './api'
 import UploadFundDialog from './UploadFundDialog'
-import { toast } from '@/components/ui/use-toast'
-import { exportToExcel } from '@/shared/utils/excelExport'
-import { useExcelConfigStore } from '@/shared/utils/excelConfigStore'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import { useExcelConfigStore } from '@/shared/utils/excelConfigStore'
+import { useColumnVisibility } from '@/shared/components/ColumnVisibility'
+import dayjs from 'dayjs'
 
-const ITEMS_PER_PAGE = 50
+const THEME_COLOR = '#1677ff'
 
-export default function UnionFundTab() {
+const renderHeader = (title: string) => {
+  if (!title || typeof title !== 'string') return title
+  const lines = title.split('\n')
+  if (lines.length <= 1) return title
+  return (
+    <div className="flex flex-col leading-[1.2] py-1">
+      <span className="whitespace-nowrap text-[11px] font-semibold">{lines[0]}</span>
+      <span className="text-[10px] font-normal text-gray-500 whitespace-nowrap">{lines[1]}</span>
+    </div>
+  )
+}
+
+interface UnionFundTabProps {
+  activeTab?: 'activities' | 'fund'
+  onTabChange?: (tab: 'activities' | 'fund') => void
+}
+const UnionFundTab = memo(function UnionFundTab({ activeTab, onTabChange }: UnionFundTabProps) {
   const { t } = useLanguage()
+  const { message } = App.useApp()
+  const queryClient = useQueryClient()
+
   const currentYear = new Date().getFullYear()
-  const [year, setYear] = useState(() => localStorage.getItem('unionFund_year') || currentYear.toString())
+
+  const [year, setYear] = useState<number>(currentYear)
   const [hasSearched, setHasSearched] = useState(false)
-  const [displayedData, setDisplayedData] = useState<UnionFund[]>([])
+  const [tableFilters, setTableFilters] = useState<Record<string, any>>({})
   const [isExporting, setIsExporting] = useState(false)
   const [isDownloading, setIsDownloading] = useState<string | null>(null)
   const [showUploadDialog, setShowUploadDialog] = useState(false)
-  const searchInProgressRef = useRef(false)
+
+  const [tableBodyHeight, setTableBodyHeight] = useState<number>(400)
+  const tableWrapperRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    localStorage.setItem('unionFund_year', year)
-  }, [year])
+    const el = tableWrapperRef.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setTableBodyHeight(el.clientHeight))
+    observer.observe(el)
+    setTableBodyHeight(el.clientHeight)
+    return () => observer.disconnect()
+  }, [])
 
   const yearOptions = useMemo(() =>
-    Array.from({ length: 10 }, (_, i) => {
+    Array.from({ length: 15 }, (_, i) => {
       const y = currentYear - i
-      return { value: y.toString(), label: y.toString() }
+      return { value: y, label: y.toString() }
     }), [currentYear]
   )
 
   const { data: funds = [], isLoading, refetch } = useQuery({
-    queryKey: ['unionFund', year, hasSearched],
+    queryKey: ['unionFunds', year, hasSearched],
     queryFn: async () => {
-      const response = await getUnionFundApi(year)
+      const response = await getUnionFundApi(year.toString())
       return response.data.data || []
     },
     enabled: hasSearched,
   })
 
-  const columns: ColDef<UnionFund>[] = useMemo(() => [
-    {
-      headerName: t.union.common.stt,
-      width: 60,
-      pinned: 'left',
-      cellClass: 'ag-center-aligned',
-      headerClass: 'ag-center-aligned',
-      sortable: false,
-      filter: false,
-      valueGetter: (params: any) => params.node?.rowIndex ? params.node.rowIndex + 1 : 1,
-    },
-    {
-      headerName: t.union.common.actions,
-      width: 120,
-      pinned: 'left',
-      cellClass: 'ag-center-aligned',
-      headerClass: 'ag-center-aligned',
-      sortable: false,
-      filter: false,
-      cellRenderer: (params: any) => (
-        <button
-          onClick={() => handleDownloadFile(`${params.data.start_Year}-${params.data.end_Year}`, params.data.file_Name, params.data.file_Content)}
-          disabled={isDownloading === `${params.data.start_Year}-${params.data.end_Year}` || !params.data.file_Content}
-          className="p-1 rounded hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed"
-          title={t.union.common.download}
-        >
-          <FileDown className={`w-4 h-4 ${!params.data.file_Content ? 'text-gray-400' : 'text-blue-600'}`} />
-        </button>
-      )
-    },
-    { field: 'start_Year', headerName: t.union.activities.columns.startYear, width: 120, filter: true },
-    { field: 'end_Year', headerName: t.union.activities.columns.endYear, width: 120, filter: true },
-    { field: 'file_Name', headerName: t.union.activities.columns.fileName, width: 250, filter: true },
-    { field: 'remark', headerName: t.union.activities.columns.remark, width: 150, filter: true },
-    {
-      field: 'create_Date',
-      headerName: t.union.activities.columns.createDate,
-      width: 150,
-      filter: true,
-      valueFormatter: (params: any) => {
-        if (!params.value) return '-'
-        const date = new Date(params.value)
-        return date.toLocaleDateString('vi-VN')
-      }
-    },
-  ], [isDownloading, t])
-
   const handleSearch = () => {
-    if (searchInProgressRef.current) return
-    searchInProgressRef.current = true
     setHasSearched(true)
     setTimeout(() => refetch(), 0)
   }
 
   useEffect(() => {
-    if (!isLoading) {
-      searchInProgressRef.current = false
-    }
-  }, [isLoading])
-
-  useEffect(() => {
     setHasSearched(false)
-    setDisplayedData([])
-    searchInProgressRef.current = false
+    setTableFilters({})
   }, [year])
 
-  const handleDownloadFile = (yearRange: string, fileName: string, fileContent: string | ArrayBuffer) => {
+  const filtered = useMemo(() => {
+    return funds.filter((item: any) => {
+      return Object.entries(tableFilters).every(([key, values]) => {
+        if (!values || (values as any).length === 0) return true
+        const dataValue = String(item[key] || '').toLowerCase()
+        return (values as any).some((v: any) => dataValue.includes(String(v).toLowerCase()))
+      })
+    })
+  }, [funds, tableFilters])
+
+  const tableColumns = useMemo(() => [
+    {
+      title: renderHeader(t.union.common.stt),
+      dataIndex: 'stt',
+      key: 'stt',
+      width: 60,
+      align: 'center' as const,
+      render: (_: any, __: any, index: number) => index + 1,
+      fixed: 'left' as const,
+    },
+    {
+      title: renderHeader(t.union.common.actions),
+      key: 'actions',
+      width: 80,
+      align: 'center' as const,
+      fixed: 'left' as const,
+      render: (_: any, record: UnionFund) => (
+        <Tooltip title={t.union.common.download}>
+          <Button
+            type="text"
+            size="small"
+            onClick={(e) => {
+              e.stopPropagation()
+              handleDownloadFile(`${record.startYear}-${record.endYear}`, record.fileName, record.fileContent)
+            }}
+            loading={isDownloading === `${record.startYear}-${record.endYear}`}
+            disabled={!record.fileContent}
+            icon={<FileDown size={16} className={!record.fileContent ? 'text-gray-300' : 'text-blue-600'} />}
+          />
+        </Tooltip>
+      )
+    },
+    {
+      title: renderHeader(t.union.activities.columns.startYear),
+      dataIndex: 'startYear',
+      key: 'startYear',
+      width: 100,
+      align: 'center' as const,
+      sorter: (a: any, b: any) => Number(a.startYear) - Number(b.startYear),
+    },
+    {
+      title: renderHeader(t.union.activities.columns.endYear),
+      dataIndex: 'endYear',
+      key: 'endYear',
+      width: 100,
+      align: 'center' as const,
+      sorter: (a: any, b: any) => Number(a.endYear) - Number(b.endYear),
+    },
+    {
+      title: renderHeader(t.union.activities.columns.fileName),
+      dataIndex: 'fileName',
+      key: 'fileName',
+      width: 300,
+      ellipsis: true,
+    },
+    {
+      title: renderHeader(t.union.activities.columns.remark),
+      dataIndex: 'remark',
+      key: 'remark',
+      width: 250,
+    },
+    {
+      title: renderHeader(t.union.activities.columns.createDate),
+      dataIndex: 'createDate',
+      key: 'createDate',
+      width: 150,
+      render: (val: string) => val ? new Date(val).toLocaleDateString('vi-VN') : '-',
+      sorter: (a: any, b: any) => new Date(a.createDate || 0).getTime() - new Date(b.createDate || 0).getTime(),
+    },
+  ], [isDownloading, t])
+
+  const { visibleColumns, renderVisibilityControl } = useColumnVisibility(tableColumns)
+
+  const handleDownloadFile = (yearRange: string, fileName: string, fileContent: string | ArrayBuffer | Uint8Array) => {
     setIsDownloading(yearRange)
     try {
       downloadUnionActivityFile(yearRange, fileName, fileContent)
     } catch (error) {
-      toast({
-        title: t.union.common.error,
-        description: t.union.common.downloadFailed,
-        variant: 'destructive',
-      })
+      message.error(t.union.common.downloadFailed)
     } finally {
       setIsDownloading(null)
     }
   }
 
   const handleExport = async () => {
-    const dataToExport = displayedData.length > 0 ? displayedData : funds
-    if (dataToExport.length === 0) {
-      toast({
-        title: t.union.common.error,
-        description: t.union.common.noDataToExport,
-        variant: 'destructive',
-      })
+    if (filtered.length === 0) {
+      message.warning(t.union.common.noDataToExport)
       return
     }
     setIsExporting(true)
-    await new Promise(resolve => setTimeout(resolve, 0))
     try {
-      const dataWithSTT = dataToExport.map((item, index) => ({ ...item, stt: index + 1 }))
+      const { downloadExcelWithSavedConfig } = await import('@/shared/utils/excelExport')
+      const dataToExport = filtered.map((item, index) => ({ ...item, stt: index + 1 }))
+
+      // Helper to extract text from JSX titles
+      const getExcelText = (node: any): string => {
+        if (!node) return ''
+        if (typeof node === 'string') return node.replace(/\n/g, ' ')
+        if (Array.isArray(node)) return node.map(getExcelText).join(' ')
+        if (node.props && node.props.children) return getExcelText(node.props.children)
+        return ''
+      }
+
       const columnsData = [
         { field: 'stt', headerName: t.union.common.stt, width: 60 },
-        { field: 'start_Year', headerName: t.union.activities.columns.startYear, width: 120 },
-        { field: 'end_Year', headerName: t.union.activities.columns.endYear, width: 120 },
-        { field: 'file_Name', headerName: t.union.activities.columns.fileName, width: 250 },
-        { field: 'remark', headerName: t.union.activities.columns.remark, width: 150 },
-        { field: 'create_Date', headerName: t.union.activities.columns.createDate, width: 150 },
+        ...visibleColumns.filter(c => (c as any).key !== 'actions').map(c => {
+          const field = String((c as any).dataIndex || (c as any).key)
+          return {
+            field,
+            headerName: getExcelText(c.title),
+            width: (parseFloat(String(c.width)) || 100),
+            valueFormatter: (val: any) => {
+              if (field === 'createDate') {
+                return val ? dayjs(val).format('DD/MM/YYYY') : ''
+              }
+              return val
+            }
+          }
+        })
       ]
-      const savedConfig = useExcelConfigStore.getState().config || undefined
-      const buffer = await exportToExcel(dataWithSTT, columnsData, t.union.activities.fundTitle, savedConfig)
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-      const url = window.URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `QuyCongDoan_${new Date().toISOString().split('T')[0]}.xlsx`
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(url)
-      toast({
-        title: t.union.common.success,
-        description: t.union.common.exportSuccess,
-        variant: 'success',
-      })
+
+      await downloadExcelWithSavedConfig(dataToExport, columnsData, `BaoCaoQuyDoan_${dayjs().format('YYYYMMDD')}`)
+      message.success(t.union.common.exportSuccess)
     } catch (error) {
-      toast({
-        title: t.union.common.error,
-        description: t.union.common.exportFailed,
-        variant: 'destructive',
-      })
+      message.error(t.union.common.exportFailed)
     } finally {
       setIsExporting(false)
     }
   }
 
+  const totalWidth = visibleColumns.reduce((acc, col) => acc + (Number(col.width) || 100), 0)
+
   return (
-    <div className="flex flex-col h-full relative pt-1">
-      <style>
-        {TABLE_HEADER_STYLE}
-      </style>
-      {(isExporting || isLoading) && (
-        <div className="absolute inset-0 flex items-center justify-center z-50 pointer-events-none">
-          <div className="bg-white rounded-lg px-6 py-4 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 pointer-events-auto">
-            <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
-            <span className="text-sm font-medium text-gray-700">{isExporting ? t.union.common.exporting : t.union.common.loading}</span>
-          </div>
-        </div>
-      )}
-      <div className="flex justify-between items-center mb-1 pb-1 gap-2">
-        <div className="flex gap-1.5 items-center">
-          <label className="text-xs font-medium text-gray-700">{t.union.common.year}</label>
-          <div className="w-24">
-            <Combobox
+    <div className="flex flex-col h-full bg-white relative overflow-hidden font-sans text-gray-900">
+      {/* Toolbar */}
+      <div className="shrink-0 px-4 py-1.5 flex items-center justify-between border-b border-gray-200 bg-white z-10 w-full">
+        <div className="flex items-center gap-3">
+          {onTabChange && (
+            <Radio.Group
+              size="small"
+              buttonStyle="solid"
+              value={activeTab}
+              onChange={(e) => onTabChange(e.target.value)}
+              className="hrm-radio-group-modern"
+            >
+              <Radio.Button value="activities" className="h-[30px] leading-[28px] text-[12px] font-medium px-4">
+                <div className="flex items-center gap-1.5">
+                  <Activity size={14} />
+                  <span>{t.union.activities.title}</span>
+                </div>
+              </Radio.Button>
+              <Radio.Button value="fund" className="h-[30px] leading-[28px] text-[12px] font-medium px-4">
+                <div className="flex items-center gap-1.5">
+                  <Wallet size={14} />
+                  <span>{t.union.activities.fundTitle}</span>
+                </div>
+              </Radio.Button>
+            </Radio.Group>
+          )}
+          <div className="w-px h-4 bg-gray-300 mx-1" />
+          {renderVisibilityControl({ iconOnly: true })}
+          <div className="w-px h-4 bg-gray-300 mx-1" />
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium text-gray-500">{t.union.common.year}</span>
+            <Select
               options={yearOptions}
               value={year}
-              onValueChange={setYear}
-              placeholder={t.union.common.selectYear}
-              compact
-              width="w-full"
-              className="h-8"
+              onChange={setYear}
+              size="small"
+              className="w-24 h-[30px]"
+              variant="filled"
             />
           </div>
+
           <Button
+            type="primary"
+            size="small"
+            icon={<Search size={14} />}
             onClick={handleSearch}
-            size="sm"
-            className="!px-2 !py-1 !h-8 !text-xs !bg-red-600 hover:!bg-red-700 !text-white"
-            disabled={isLoading}
+            loading={isLoading}
+            className="h-[30px] px-4 text-[12px] font-bold shadow-sm rounded-md"
+            style={{ background: THEME_COLOR, borderColor: THEME_COLOR }}
           >
-            {isLoading ? t.union.common.loading : t.union.common.search}
+            {t.union.common.search}
           </Button>
+
+
         </div>
-        <div className="flex gap-1.5">
+
+        <div className="flex items-center gap-2">
           <Button
             onClick={() => setShowUploadDialog(true)}
-            size="sm"
-            className="!px-2 !py-1 !h-8 !text-xs !bg-blue-600 hover:!bg-blue-700 !text-white"
+            size="small"
+            icon={<Upload size={14} />}
+            className="h-[30px] px-3 text-[12px] font-medium text-blue-600 border-blue-200 hover:bg-blue-50 hover:border-blue-300"
           >
-            <Upload className="h-3.5 w-3.5 mr-1" />
             {t.union.activities.buttons.uploadFile}
           </Button>
           <Button
             onClick={handleExport}
-            size="sm"
-            className="!px-2 !py-1 !h-8 !text-xs !bg-green-600 hover:!bg-green-700 !text-white"
+            size="small"
+            icon={<Download size={14} />}
+            className="h-[30px] px-3 text-[12px] font-medium text-emerald-600 border-emerald-200 hover:bg-emerald-50 hover:border-emerald-300"
             disabled={funds.length === 0 || isExporting}
+            loading={isExporting}
           >
-            <Download className="h-3.5 w-3.5 mr-1" />
-            {isExporting ? t.union.common.exporting : t.union.activities.buttons.exportExcel}
+            {t.union.common.exportExcel}
           </Button>
         </div>
       </div>
 
-      <StandardDataTable
-        rowData={funds}
-        columnDefs={columns}
-        paginationPageSize={ITEMS_PER_PAGE}
-        onFilterChanged={(data) => setDisplayedData(data)}
-        emptyMessage={!hasSearched ? t.union.common.pleaseSearchFirst : t.union.common.noData}
-      />
-      {funds.length > 0 && (
-        <div className="p-1 flex gap-3 bg-gradient-to-r from-blue-50 to-green-50 border-t-2 border-gray-300 rounded-b">
-          <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white rounded-lg shadow-sm border-l-4 border-blue-500">
-            <span className="text-xs font-bold text-gray-700">{t.union.common.total}</span>
-            <span className="text-sm font-bold text-blue-600">{(displayedData.length > 0 ? displayedData : funds).length.toLocaleString('vi-VN')}</span>
+      {/* Table Container */}
+      <div ref={tableWrapperRef} className="flex-1 overflow-hidden bg-white relative">
+        {(hasSearched && (funds.length > 0 || isLoading)) ? (
+          <Table
+            columns={visibleColumns}
+            dataSource={filtered}
+            rowKey={(record) => record.startYear + record.endYear + record.fileName}
+            loading={isLoading}
+            size="small"
+            pagination={false}
+            scroll={{ x: totalWidth, y: Math.max(tableBodyHeight - 40, 100) }}
+            style={{ ['--category-scroll-y' as string]: `${Math.max(tableBodyHeight - 40, 100)}px` }}
+            sticky
+            bordered
+            className="category-table"
+            rowClassName="group hover:bg-blue-50/30"
+            onChange={(_pagination, filters) => setTableFilters(filters as any)}
+            locale={{ emptyText: ' ' }}
+          />
+        ) : (
+          <div className="h-full flex flex-col items-center justify-center">
+            <Empty
+              image={Empty.PRESENTED_IMAGE_DEFAULT}
+              description={
+                <span className="text-gray-400 text-[13px] font-medium">
+                  {hasSearched ? t.union.common.noData : t.union.common.pleaseSearchFirst}
+                </span>
+              }
+            />
+          </div>
+        )}
+      </div>
+
+      <style>{`.category-table { --category-scroll-y: ${Math.max(tableBodyHeight - 40, 100)}px; }`}</style>
+
+      {/* Footer / Summary */}
+      {hasSearched && funds.length > 0 && (
+        <div className="shrink-0 px-4 py-1.5 bg-white border-t border-gray-200 flex items-center justify-between z-10">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 text-[13px] text-gray-500">
+              <Activity size={14} className="text-blue-500" />
+              <span>
+                {t.union.common.total}: <strong className="text-blue-600">{filtered.length}</strong>
+              </span>
+            </div>
           </div>
         </div>
       )}
+
       <UploadFundDialog
         open={showUploadDialog}
         onOpenChange={setShowUploadDialog}
@@ -254,4 +357,7 @@ export default function UnionFundTab() {
       />
     </div>
   )
-}
+})
+
+export default UnionFundTab
+

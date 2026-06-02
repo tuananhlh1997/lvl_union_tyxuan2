@@ -1,91 +1,122 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface EnrollmentMember {
-    person_Serial_Key: string
-    person_Name: string
-    department_Current: string
-    person_ID: string
-    soQD: string
-    tenDT: string
-    nam: string
-    nu: string
+    personId: string
+    personName: string
+    departmentCurrent: string
+    departmentOldId: string
+    decidedNumber: string
+    nationName: string
+    religionName: string
+    male: string
+    female: string
     birthday: string
-    staying_Address: string
-    staying_Address_F: string
-    cmnd: string
+    homeAddress: string
+    id: string
     cccd: string
-    bank_Number: string
-    mobilephone_Number: string
-    dang: string
-    chucvu: string
-    chucVuCongDoan: string
-    ngayBoNhiem: string | null
-    hocVan: string
-    chuyenMon: string
-    chinhTri: string
-    date_Come_In: string
-    signed_Contract_Date: string
-    loaiHD: string
-    ngayVaoDoan: string
-    chuyenDen: string
-    chuyenDi: string
-    daThoiViec: boolean
-    date_Work_End: string | null
-    theDoan: string
-    theDang: string
-    ngayVaoDang: string
-    lyDoChuaKetNap: string | null
+    idDay: string
+    provincesName: string
+    bankNumber: string
+    mobilephoneNumber: string
+    positionName: string
+    education: string
+    qualificationName: string | null
+    politicalLevel: string | null
+    appointmentDate: string | null
+    dateComeIn: string
+    signContractDate: string
+    contractName: string
+    dateJoinUnion: string
+    moveTo: string | null
+    moveAway: string | null
+    isRetired: boolean
+    retiredDate: string | null
+    reason: string | null
+    unionCard: string | null
+    partyCard: string | null
+    dateJoinParty: string | null
+    placeJoinUnion: string | null
+    placeJoinParty: string | null
+    positionUnion: string
+    partyPosition: string | null
+    remark: string | null
+    notJoinedReason?: string | null
+    personSerialKey: string
+    orderPerson: string
 }
 
 export const getNonMembersApi = () =>
-    axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: EnrollmentMember[] }>('/union/function/UnionMember/non-members')
+    axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: EnrollmentMember[] }>(`/union/function/UnionMember/non-members?t=${Date.now()}`)
 
 export const getJoinedMembersApi = () =>
-    axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: EnrollmentMember[] }>('/union/function/UnionMember/joined-members')
+    axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: EnrollmentMember[] }>(`/union/function/UnionMember/joined-members?t=${Date.now()}`)
 
 // Interface cho việc kết nạp đoàn viên
 export interface CreateUnionMemberPayload {
-    person_Serial_Key: string
-    decided_Number: string
-    date_Join_Union: string
+    personSerialKey: string
+    decidedNumber: string
+    dateJoinUnion: string
     remark: string
-    position_Union: string
+    positionUnion: string
 }
 
 // API kết nạp đoàn viên mới
-export const createUnionMemberApi = (payload: CreateUnionMemberPayload) =>
-    axiosInstance.post<{ success: boolean; message: string; messageVi: string; data: string }>('/union/function/UnionMember', payload)
+export const createUnionMemberApi = (payload: CreateUnionMemberPayload) => {
+    // Backend expects camelCase fields
+    return axiosInstance.post<{ success: boolean; message: string; messageVi: string; data: string }>('/union/function/UnionMember', payload)
+}
 
 // Interface thông tin chi tiết đoàn viên
 export interface UnionMemberDetail {
-    person_ID: string
-    person_Name: string
-    department_Current: string
-    decided_Number: string
-    position_Union: string
-    date_Join_Union: string
-    date_Come_In: string
-    date_Work_End: string
+    personId: string
+    personName: string
+    departmentCurrent: string
+    decidedNumber: string
+    positionUnion: string
+    dateJoinUnion: string
+    dateComeIn: string
+    dateWorkEnd: string
 }
 
 // API kiểm tra thông tin đoàn viên
 export const getUnionMemberDetailApi = (personSerialKey: string) =>
     axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: UnionMemberDetail }>(`/Common/union-member/${personSerialKey}`)
 
+// Interface cho chi tiết nhân viên từ HR
+export interface PersonDetail {
+    personId: string
+    personName: string
+    departmentCurrent: string
+}
+
+// API lấy thông tin nhân sự
+export const getPersonDetailApi = (personId: string) =>
+    axiosInstance.get<{ success: boolean; message: string; messageVi: string; data: PersonDetail }>(`/Common/person/${personId}`)
+
 // Interface cho việc cập nhật đoàn viên (basic)
 export interface UpdateUnionMemberPayload {
-    person_Serial_Key: string
-    decided_Number?: string
-    date_Join_Union?: string
+    personSerialKey: string
+    decidedNumber?: string
+    dateJoinUnion?: string
     remark?: string
-    position_Union?: string
-    appoiment_Date?: string
-    political_Level?: string
+    positionUnion?: string
+    appointmentDate?: string
+    politicalLevel?: string
+    moveTo?: string
+    moveAway?: string
+    cardUnion?: string
+    placeJoinUnion?: string
+    positionParty?: string
+    cardParty?: string
+    dateJoinParty?: string
+    placeJoinParty?: string
 }
 
 // API cập nhật thông tin đoàn viên (basic)
-export const updateUnionMemberApi = (payload: UpdateUnionMemberPayload) =>
-    axiosInstance.put<{ success: boolean; message: string; messageVi: string; data: string }>('/union/function/UnionMember/basic', payload)
+export const updateUnionMemberApi = (payload: UpdateUnionMemberPayload) => {
+    // Backend expects camelCase fields exactly as in the payload
+    return axiosInstance.put<{ success: boolean; message: string; messageVi: string; data: string }>('/union/function/UnionMember', payload)
+}
 
 // API xóa đoàn viên
 export const deleteUnionMemberApi = (personSerialKey: string) =>

@@ -1,238 +1,201 @@
-import { useState } from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, VisuallyHidden } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { toast } from '@/components/ui/use-toast'
+﻿import { useState, useEffect } from 'react'
+import { Form, Input, Button, App, Progress, Divider, Select } from 'antd'
 import { createUnionMemberApi, type EnrollmentMember, type CreateUnionMemberPayload } from './api'
-import { Loader2, CheckCircle2, XCircle } from 'lucide-react'
+import { Loader2, CheckCircle2, XCircle, Users } from 'lucide-react'
 import { useLanguage } from '@/shared/i18n/useLanguage'
+import CDDrawer from '../shared/CDDrawer'
+import dayjs from 'dayjs'
+
+const THEME_COLOR = '#1677ff'
 
 interface BulkEnrollDialogProps {
-    open: boolean
-    onOpenChange: (open: boolean) => void
-    members: EnrollmentMember[]
-    onSuccess: () => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  members: EnrollmentMember[]
+  onSuccess: () => void
 }
 
 export default function BulkEnrollDialog({
-    open,
-    onOpenChange,
-    members,
-    onSuccess
+  open,
+  onOpenChange,
+  members,
+  onSuccess
 }: BulkEnrollDialogProps) {
-    const { t } = useLanguage()
-    const [decidedNumber, setDecidedNumber] = useState('')
-    const [dateJoinUnion, setDateJoinUnion] = useState(new Date().toISOString().split('T')[0])
-    const [positionUnion, setPositionUnion] = useState('NV')
-    const [remark, setRemark] = useState('')
-    const [isProcessing, setIsProcessing] = useState(false)
-    const [progress, setProgress] = useState({ current: 0, total: 0, success: 0, failed: 0 })
+  const { t } = useLanguage()
+  const { message } = App.useApp()
+  const [form] = Form.useForm()
+  
+  const [isProcessing, setIsProcessing] = useState(false)
+  const [progress, setProgress] = useState({ current: 0, total: 0, success: 0, failed: 0 })
 
-    const resetForm = () => {
-        setDecidedNumber('')
-        setDateJoinUnion(new Date().toISOString().split('T')[0])
-        setPositionUnion('NV')
-        setRemark('')
-        setProgress({ current: 0, total: 0, success: 0, failed: 0 })
+  useEffect(() => {
+    if (open) {
+      form.setFieldsValue({
+        dateJoinUnion: dayjs().format('YYYY-MM-DD'),
+        positionUnion: 'Đoàn Viên',
+        remark: ''
+      })
+      setProgress({ current: 0, total: members.length, success: 0, failed: 0 })
     }
+  }, [open, members, form])
 
-    const isFormChanged = decidedNumber.trim() !== '' || dateJoinUnion !== new Date().toISOString().split('T')[0] || positionUnion !== 'NV' || remark !== ''
+  const handleClose = () => {
+    if (isProcessing) return
+    onOpenChange(false)
+  }
 
-    const handleSubmit = async () => {
-        if (!decidedNumber.trim()) {
-            toast({
-                title: t.enrollment.messages.error,
-                description: t.enrollment.messages.missingDecision,
-                variant: 'destructive'
-            })
-            return
+  const handleSubmit = async () => {
+    try {
+      const values = await form.validateFields()
+      setIsProcessing(true)
+      setProgress({ current: 0, total: members.length, success: 0, failed: 0 })
+
+      let successCount = 0
+      let failedCount = 0
+
+      for (let i = 0; i < members.length; i++) {
+        const member = members[i]
+        const payload: CreateUnionMemberPayload = {
+          personSerialKey: member.personSerialKey || member.personId,
+          decidedNumber: values.decidedNumber,
+          dateJoinUnion: new Date(values.dateJoinUnion).toISOString().split('.')[0] + 'Z',
+          remark: values.remark || '',
+          positionUnion: values.positionUnion
         }
 
-        setIsProcessing(true)
-        setProgress({ current: 0, total: members.length, success: 0, failed: 0 })
-
-        let successCount = 0
-        let failedCount = 0
-
-        for (let i = 0; i < members.length; i++) {
-            const member = members[i]
-            const payload: CreateUnionMemberPayload = {
-                person_Serial_Key: member.person_Serial_Key,
-                decided_Number: decidedNumber,
-                date_Join_Union: new Date(dateJoinUnion).toISOString(),
-                remark: remark,
-                position_Union: positionUnion
-            }
-
-            try {
-                await createUnionMemberApi(payload)
-                successCount++
-            } catch (error) {
-                failedCount++
-            }
-
-            setProgress({
-                current: i + 1,
-                total: members.length,
-                success: successCount,
-                failed: failedCount
-            })
+        try {
+          await createUnionMemberApi(payload)
+          successCount++
+        } catch (error) {
+          failedCount++
         }
 
-        setIsProcessing(false)
+        setProgress({
+          current: i + 1,
+          total: members.length,
+          success: successCount,
+          failed: failedCount
+        })
+      }
 
-        if (successCount > 0) {
-            toast({
-                title: t.enrollment.bulk.completed,
-                description: t.enrollment.bulk.enrollSuccess.replace('{success}', String(successCount)).replace('{total}', String(members.length)),
-                variant: failedCount > 0 ? 'default' : 'success'
-            })
-            onSuccess()
-            onOpenChange(false)
-            resetForm()
-        } else {
-            toast({
-                title: t.enrollment.messages.error,
-                description: t.enrollment.bulk.enrollFailed,
-                variant: 'destructive'
-            })
-        }
-    }
+      setIsProcessing(false)
 
-    const handleCancel = () => {
-        if (isProcessing) return
-        resetForm()
-        onOpenChange(false)
-    }
+      if (successCount > 0) {
+        message.success(
+          t.enrollment.bulk.enrollSuccess
+            .replace('{success}', String(successCount))
+            .replace('{total}', String(members.length))
+        )
+        onSuccess()
+        setTimeout(() => handleClose(), 1500)
+      } else {
+        message.error(t.enrollment.bulk.enrollFailed)
+      }
+    } catch (_) {}
+  }
 
-    return (
-        <Dialog open={open} onOpenChange={(newOpen) => {
-            if (!newOpen && !isProcessing) {
-                handleCancel()
-            }
-        }}>
-            <DialogContent className="sm:max-w-md p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
-                <VisuallyHidden><DialogTitle>{t.enrollment.bulk.enrollTitle}</DialogTitle></VisuallyHidden>
+  return (
+    <CDDrawer
+      open={open}
+      onClose={handleClose}
+      title={t.enrollment.bulk.enrollTitle}
+      width={480}
+      cancelText={t.enrollment.buttons.cancel}
+      submitText={t.enrollment.bulk.enrollAll}
+      loading={isProcessing}
+      onSubmit={handleSubmit}
+      hideSubmit={isProcessing}
+    >
+      {isProcessing ? (
+        <div className="py-12 flex flex-col items-center justify-center animate-in fade-in duration-500">
+          <div className="relative mb-8">
+            <Progress
+              type="circle"
+              percent={Math.round((progress.current / progress.total) * 100)}
+              strokeColor={THEME_COLOR}
+              width={120}
+              strokeWidth={8}
+            />
+            <div className="absolute inset-0 flex items-center justify-center">
+               <Loader2 className="w-6 h-6 animate-spin text-blue-200" />
+            </div>
+          </div>
+          
+          <h4 className="text-[16px] font-bold text-gray-800 mb-2">
+            Đang xử lý {progress.current}/{progress.total}
+          </h4>
+          
+          <div className="flex gap-6 mt-4">
+            <div className="flex items-center gap-2 text-emerald-600 font-bold">
+              <CheckCircle2 size={16} />
+              <span>Thành công: {progress.success}</span>
+            </div>
+            <div className="flex items-center gap-2 text-blue-600 font-bold">
+              <XCircle size={16} />
+              <span>Thất bại: {progress.failed}</span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="bg-blue-50/50 border border-blue-100 rounded-xl p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
+              <span className="text-blue-600 font-bold text-lg">{members.length}</span>
+            </div>
+            <div>
+               <div className="text-[13px] font-bold text-blue-900">Chuẩn bị kết nạp hàng loạt</div>
+               <div className="text-[11px] text-blue-600 uppercase font-bold tracking-wider">Đã chọn {members.length} nhân sự</div>
+            </div>
+          </div>
 
-                {/* Header - Compact */}
-                <div className="flex items-center justify-between px-4 py-2.5 bg-red-600">
-                    <span className="text-sm font-medium text-white">
-                        {t.enrollment.bulk.enrollTitle} ({members.length} {t.enrollment.bulk.peopleSelected})
-                    </span>
-                    <button onClick={handleCancel} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
-                </div>
+          <Divider className="my-0">Thông tin chung</Divider>
 
-                {/* Content */}
-                <div className="p-3 space-y-2.5">
-                    {isProcessing ? (
-                        <div className="py-4 px-2">
-                            <div className="flex items-center justify-center gap-2 mb-3">
-                                <Loader2 className="w-5 h-5 animate-spin text-red-600" />
-                                <span className="text-sm font-medium text-gray-700">
-                                    {t.enrollment.bulk.processing} {progress.current}/{progress.total}...
-                                </span>
-                            </div>
-                            <div className="w-full bg-gray-200 rounded-full h-2 mb-3">
-                                <div
-                                    className="bg-red-600 h-2 rounded-full transition-all duration-300"
-                                    style={{ width: `${(progress.current / progress.total) * 100}%` }}
-                                />
-                            </div>
-                            <div className="flex justify-center gap-6 text-xs">
-                                <span className="flex items-center gap-1.5 text-green-600 font-medium">
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    {t.enrollment.bulk.success} {progress.success}
-                                </span>
-                                <span className="flex items-center gap-1.5 text-red-600 font-medium">
-                                    <XCircle className="w-3.5 h-3.5" />
-                                    {t.enrollment.bulk.failed} {progress.failed}
-                                </span>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="space-y-3">
-                            {/* Summary Box */}
-                            <div className="bg-red-50 border border-red-100 rounded px-3 py-2 text-center">
-                                <p className="text-xs text-red-800">
-                                    {t.enrollment.bulk.enrollingText} <span className="font-bold">{members.length}</span> {t.enrollment.bulk.peopleSelected}
-                                </p>
-                            </div>
+          <Form form={form} layout="vertical" requiredMark={false} className="cd-drawer-form">
+            <div className="grid grid-cols-2 gap-4">
+              <Form.Item
+                name="decidedNumber"
+                label={<span className="text-[12px] font-semibold text-gray-600">{t.enrollment.labels.decisionNumber}</span>}
+                rules={[{ required: true, message: t.enrollment.messages.missingDecision }]}
+              >
+                <Input placeholder="VD: 123/QĐ-CĐ" className="rounded-md" />
+              </Form.Item>
+              <Form.Item
+                name="dateJoinUnion"
+                label={<span className="text-[12px] font-semibold text-gray-600">{t.enrollment.labels.dateJoinUnion}</span>}
+                rules={[{ required: true }]}
+              >
+                <Input type="date" className="rounded-md" />
+              </Form.Item>
+            </div>
 
-                            {/* Form Grid */}
-                            <div className="grid grid-cols-2 gap-2.5">
-                                <div>
-                                    <label className="text-xs text-gray-600 mb-1 block">
-                                        {t.enrollment.labels.decisionNumber} <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={decidedNumber}
-                                        onChange={(e) => setDecidedNumber(e.target.value)}
-                                        placeholder={t.enrollment.placeholders.enterDecision}
-                                        className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="text-xs text-gray-600 mb-1 block">
-                                        {t.enrollment.labels.dateJoinUnion} <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        type="date"
-                                        value={dateJoinUnion}
-                                        onChange={(e) => setDateJoinUnion(e.target.value)}
-                                        className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="text-xs text-gray-600 mb-1 block">{t.enrollment.labels.unionPosition}</label>
-                                    <select
-                                        value={positionUnion}
-                                        onChange={(e) => setPositionUnion(e.target.value)}
-                                        className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400 bg-white"
-                                    >
-                                        <option value="NV">{t.enrollment.bulk.employee}</option>
-                                        <option value="TT">{t.enrollment.bulk.teamLeader}</option>
-                                        <option value="TP">{t.enrollment.bulk.deputyLeader}</option>
-                                        <option value="UV">{t.enrollment.bulk.member}</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="text-xs text-gray-600 mb-1 block">{t.enrollment.labels.note}</label>
-                                    <input
-                                        type="text"
-                                        value={remark}
-                                        onChange={(e) => setRemark(e.target.value)}
-                                        placeholder={t.enrollment.placeholders.enterNote}
-                                        className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </div>
+            <Form.Item
+              name="positionUnion"
+              label={<span className="text-[12px] font-semibold text-gray-600">{t.enrollment.labels.unionPosition}</span>}
+            >
+               <Select
+                options={[
+                  { value: 'Đoàn Viên', label: 'Đoàn Viên' },
+                  { value: 'KT.CĐCS', label: 'KT.CĐCS' },
+                  { value: 'PCT CĐCS', label: 'PCT CĐCS' },
+                  { value: 'Thủ quỹ CĐCS', label: 'Thủ quỹ CĐCS' },
+                  { value: 'Tổ Trưởng', label: 'Tổ Trưởng' },
+                  { value: 'UV BCH', label: 'UV BCH' },
+                  { value: 'UV UBKT', label: 'UV UBKT' },
+                ]}
+                className="rounded-md"
+              />
+            </Form.Item>
 
-                {/* Footer - Compact */}
-                <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleCancel}
-                        disabled={isProcessing}
-                        className="h-7 px-3 text-xs"
-                    >
-                        {t.enrollment.buttons.cancel}
-                    </Button>
-                    {!isProcessing && (
-                        <Button
-                            size="sm"
-                            onClick={handleSubmit}
-                            disabled={!isFormChanged}
-                            className={`h-7 px-3 text-xs !text-white ${!isFormChanged ? '!bg-red-400' : '!bg-red-600 hover:!bg-red-700'}`}
-                        >
-                            {t.enrollment.bulk.enrollAll}
-                        </Button>
-                    )}
-                </div>
-            </DialogContent>
-        </Dialog>
-    )
+            <Form.Item
+              name="remark"
+              label={<span className="text-[12px] font-semibold text-gray-600">{t.enrollment.labels.note}</span>}
+              className="mb-0"
+            >
+              <Input.TextArea placeholder="..." autoSize={{ minRows: 3 }} className="rounded-md" />
+            </Form.Item>
+          </Form>
+        </div>
+      )}
+    </CDDrawer>
+  )
 }

@@ -1,232 +1,204 @@
 import { useState, useEffect } from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, VisuallyHidden } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
-import { toast } from '@/components/ui/use-toast'
+import { Form, Input, App, Select } from 'antd'
 import { updateUnionMemberApi, type EnrollmentMember, type UpdateUnionMemberPayload } from './api'
-import { Loader2 } from 'lucide-react'
 import { useLanguage } from '@/shared/i18n/useLanguage'
-
-interface EditUnionMemberDialogProps {
-    open: boolean
-    onOpenChange: (open: boolean) => void
-    memberData: EnrollmentMember | null
-    onSuccess: (updatedMember?: any) => void
-}
+import CDDrawer from '../shared/CDDrawer'
 
 const formatDateForInput = (dateString: string | null | undefined): string => {
-    if (!dateString) return ''
-    try {
-        let date: Date
-        if (dateString.includes('/')) {
-            const [day, month, year] = dateString.split(' ')[0].split('/')
-            date = new Date(`${year}-${month}-${day}`)
-        } else {
-            date = new Date(dateString)
-        }
-        if (isNaN(date.getTime())) return ''
-        return date.toISOString().split('T')[0]
-    } catch {
-        return ''
+  if (!dateString) return ''
+  try {
+
+    const numbers = String(dateString).match(/\d+/g)
+    if (!numbers || numbers.length < 3) {
+      const d = new Date(dateString!)
+      if (isNaN(d.getTime())) return ''
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     }
+
+    let year, month, day
+    if (numbers[0].length === 4) {
+      year = parseInt(numbers[0], 10)
+      month = parseInt(numbers[1], 10)
+      day = parseInt(numbers[2], 10)
+    } else if (numbers[2].length === 4) {
+      year = parseInt(numbers[2], 10)
+      const n1 = parseInt(numbers[0], 10)
+      const n2 = parseInt(numbers[1], 10)
+
+      if (n1 > 12) {
+        day = n1
+        month = n2
+      } else if (n2 > 12) {
+        day = n2
+        month = n1
+      } else {
+        day = n1
+        month = n2
+      }
+    } else {
+      const d = new Date(dateString!)
+      if (isNaN(d.getTime())) return ''
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    }
+
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  } catch {
+    return ''
+  }
+}
+
+interface EditUnionMemberDialogProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  memberData: EnrollmentMember | null
+  onSuccess: (updatedMember?: any) => void
 }
 
 export default function EditUnionMemberDialog({
-    open,
-    onOpenChange,
-    memberData,
-    onSuccess
+  open,
+  onOpenChange,
+  memberData,
+  onSuccess
 }: EditUnionMemberDialogProps) {
-    const { t } = useLanguage()
-    const [isSubmitting, setIsSubmitting] = useState(false)
-    const [initialFormData, setInitialFormData] = useState({
-        decided_Number: '',
-        date_Join_Union: '',
-        position_Union: 'NV',
-        remark: ''
-    })
-    const [formData, setFormData] = useState({
-        decided_Number: '',
-        date_Join_Union: '',
-        position_Union: 'NV',
-        remark: ''
-    })
+  const { t } = useLanguage()
+  const { message } = App.useApp()
+  const [form] = Form.useForm()
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [initialValues, setInitialValues] = useState<any>(null)
 
-    useEffect(() => {
-        if (open && memberData) {
-            const data = {
-                decided_Number: memberData.soQD || '',
-                date_Join_Union: formatDateForInput(memberData.ngayVaoDoan),
-                position_Union: memberData.chucVuCongDoan || 'NV',
-                remark: memberData.lyDoChuaKetNap || ''
-            }
-            setInitialFormData(data)
-            setFormData(data)
-        }
-    }, [open, memberData])
-
-    const isFormChanged = JSON.stringify(formData) !== JSON.stringify(initialFormData)
-
-    const handleSubmit = async () => {
-        if (!memberData) return
-
-        setIsSubmitting(true)
-        try {
-            const payload: UpdateUnionMemberPayload = {
-                person_Serial_Key: memberData.person_Serial_Key || memberData.person_ID || (memberData as any).personSerialKey
-            }
-
-            if (formData.decided_Number) payload.decided_Number = formData.decided_Number
-            if (formData.date_Join_Union) payload.date_Join_Union = new Date(formData.date_Join_Union).toISOString()
-            if (formData.position_Union) payload.position_Union = formData.position_Union
-            if (formData.remark) payload.remark = formData.remark
-
-            console.log('Update payload:', payload)
-            await updateUnionMemberApi(payload)
-            const updatedMember = {
-                ...memberData,
-                soQD: formData.decided_Number,
-                ngayVaoDoan: formData.date_Join_Union,
-                chucVuCongDoan: formData.position_Union,
-                lyDoChuaKetNap: formData.remark
-            }
-
-            toast({
-                title: t.enrollment.messages.success,
-                description: t.enrollment.messages.updateSuccess,
-                variant: 'success'
-            })
-            onSuccess(updatedMember)
-            onOpenChange(false)
-        } catch (error: any) {
-            toast({
-                title: t.enrollment.messages.error,
-                description: error.response?.data?.messageVi || t.enrollment.messages.updateFailed,
-                variant: 'destructive'
-            })
-        } finally {
-            setIsSubmitting(false)
-        }
+  useEffect(() => {
+    if (open && memberData) {
+      const formattedDate = formatDateForInput(memberData.dateJoinUnion)
+      const data = {
+        decidedNumber: memberData.decidedNumber || '',
+        dateJoinUnion: formattedDate,
+        positionUnion: memberData.positionUnion || 'Đoàn Viên',
+        remark: memberData.remark || memberData.notJoinedReason || ''
+      }
+      setInitialValues(data)
+      form.setFieldsValue(data)
     }
+  }, [open, memberData, form])
 
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md p-0 gap-0 border-0 shadow-lg rounded-lg overflow-hidden" aria-describedby={undefined}>
-                <VisuallyHidden><DialogTitle>{t.enrollment.dialog.editTitle}</DialogTitle></VisuallyHidden>
+  const formValues = Form.useWatch([], form)
 
-                {/* Header - Compact */}
-                <div className="flex items-center justify-between px-4 py-2.5 bg-red-600">
-                    <span className="text-sm font-medium text-white">{t.enrollment.dialog.editTitle}</span>
-                    <button onClick={() => onOpenChange(false)} className="text-white/80 hover:text-white text-lg leading-none">&times;</button>
-                </div>
+  const isFormChanged = !!formValues && !!initialValues && (
+    formValues.decidedNumber !== initialValues.decidedNumber ||
+    formValues.dateJoinUnion !== initialValues.dateJoinUnion ||
+    formValues.positionUnion !== initialValues.positionUnion ||
+    formValues.remark !== initialValues.remark
+  )
 
-                {/* Content */}
-                <div className="p-3 space-y-2.5">
-                    {/* Employee Info */}
-                    <div className="grid grid-cols-3 gap-2.5">
-                        <div className="col-span-1">
-                            <label className="text-xs text-gray-600 mb-1 block">{t.enrollment.labels.employeeId}</label>
-                            <input
-                                type="text"
-                                value={memberData?.person_ID || ''}
-                                disabled
-                                className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded bg-gray-50 text-gray-500"
-                            />
-                        </div>
-                        <div className="col-span-2">
-                            <label className="text-xs text-gray-600 mb-1 block">{t.enrollment.labels.fullName}</label>
-                            <input
-                                type="text"
-                                value={memberData?.person_Name || ''}
-                                disabled
-                                className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded bg-gray-50 text-gray-500"
-                            />
-                        </div>
-                        <div className="col-span-3">
-                            <label className="text-xs text-gray-600 mb-1 block">{t.enrollment.labels.department}</label>
-                            <input
-                                type="text"
-                                value={memberData?.department_Current || ''}
-                                disabled
-                                className="w-full px-2.5 py-1.5 text-sm border border-gray-200 rounded bg-gray-50 text-gray-500"
-                            />
-                        </div>
-                    </div>
+  const handleClose = () => {
+    form.resetFields()
+    setInitialValues(null)
+    onOpenChange(false)
+  }
 
-                    {/* Divider */}
-                    <div className="border-t border-gray-100 my-1"></div>
+  const handleSubmit = async () => {
+    try {
+      const values = await form.validateFields()
+      if (!memberData) return
 
-                    {/* Union Info Form */}
-                    <div className="grid grid-cols-2 gap-2.5">
-                        <div>
-                            <label className="text-xs text-gray-600 mb-1 block">{t.enrollment.labels.decisionNumber}</label>
-                            <input
-                                type="text"
-                                value={formData.decided_Number}
-                                onChange={(e) => setFormData({ ...formData, decided_Number: e.target.value })}
-                                className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400"
-                            />
-                        </div>
-                        <div>
-                            <label className="text-xs text-gray-600 mb-1 block">{t.enrollment.labels.dateJoinUnion}</label>
-                            <input
-                                type="date"
-                                value={formData.date_Join_Union}
-                                onChange={(e) => setFormData({ ...formData, date_Join_Union: e.target.value })}
-                                className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400"
-                            />
-                        </div>
-                        <div>
-                            <label className="text-xs text-gray-600 mb-1 block">{t.enrollment.labels.unionPosition}</label>
-                            <input
-                                type="text"
-                                value={formData.position_Union}
-                                onChange={(e) => setFormData({ ...formData, position_Union: e.target.value })}
-                                list="positionList2"
-                                placeholder={t.enrollment.placeholders.selectPosition}
-                                className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400"
-                            />
-                            <datalist id="positionList2">
-                                <option value="Đoàn Viên" />
-                                <option value="KT.CĐCS" />
-                                <option value="PCT CĐCS" />
-                                <option value="Thủ quỹ CĐCS" />
-                                <option value="Tổ Trưởng" />
-                                <option value="UV BCH" />
-                                <option value="UV UBKT" />
-                                <option value="UV.BCH" />
-                                <option value="UV.BCHCĐCS" />
-                                <option value="UV.UBKT" />
-                            </datalist>
-                        </div>
-                        <div>
-                            <label className="text-xs text-gray-600 mb-1 block">{t.enrollment.labels.note}</label>
-                            <input
-                                type="text"
-                                value={formData.remark}
-                                onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
-                                className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded transition-colors focus:outline-none focus:ring-1 focus:ring-red-300 focus:border-red-400"
-                            />
-                        </div>
-                    </div>
-                </div>
+      setIsSubmitting(true)
+      const payload: UpdateUnionMemberPayload = {
+        personSerialKey: memberData.personSerialKey || memberData.personId
+      }
 
-                {/* Footer - Compact */}
-                <div className="flex justify-end gap-2 px-3 py-2.5 bg-gray-50 border-t">
-                    <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)} disabled={isSubmitting} className="h-7 px-3 text-xs">
-                        {t.enrollment.buttons.cancel}
-                    </Button>
-                    <Button
-                        size="sm"
-                        onClick={handleSubmit}
-                        disabled={isSubmitting || !isFormChanged}
-                        className={`h-7 px-3 text-xs !text-white ${isSubmitting || !isFormChanged ? '!bg-red-400' : '!bg-red-600 hover:!bg-red-700'}`}
-                    >
-                        {isSubmitting ? (
-                            <><Loader2 className="w-3 h-3 mr-1 animate-spin" /> {t.enrollment.buttons.saving}</>
-                        ) : t.enrollment.buttons.saveChanges}
-                    </Button>
-                </div>
-            </DialogContent>
-        </Dialog>
-    )
+      const dateStr = values.dateJoinUnion
+        || (memberData.dateJoinUnion ? memberData.dateJoinUnion.split('T')[0] : new Date().toISOString().split('T')[0])
+      payload.dateJoinUnion = `${dateStr}T00:00:00Z`
+      payload.positionUnion = values.positionUnion
+      payload.remark = values.remark || ''
+      payload.decidedNumber = values.decidedNumber
+
+      await updateUnionMemberApi(payload)
+      const updatedMember = {
+        ...memberData,
+        decidedNumber: values.decidedNumber,
+        dateJoinUnion: values.dateJoinUnion,
+        positionUnion: values.positionUnion,
+        remark: values.remark,
+        notJoinedReason: values.remark
+      }
+
+      message.success(t.enrollment.messages.updateSuccess)
+      onSuccess(updatedMember)
+      handleClose()
+    } catch (error: any) {
+      if (error?.response) {
+        message.error(error.response?.data?.messageVi || t.enrollment.messages.updateFailed)
+      }
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const subtitle = memberData ? (
+    <div className="flex items-center gap-2 text-[13px] text-gray-600">
+      <span className="font-semibold text-gray-800">{memberData.personName}</span>
+      <span className="text-gray-300">|</span>
+      <span className="font-medium">{memberData.personId}</span>
+      {memberData.departmentCurrent && (
+        <>
+          <span className="text-gray-300">|</span>
+          <span>{memberData.departmentCurrent}</span>
+        </>
+      )}
+    </div>
+  ) : undefined
+
+  return (
+    <CDDrawer
+      open={open}
+      onClose={handleClose}
+      title={<span className="text-[16px] font-bold text-gray-800">{t.enrollment.dialog.editTitle}</span>}
+      subtitle={subtitle}
+      width={400}
+      cancelText={t.enrollment.buttons.cancel}
+      submitText={isSubmitting ? t.enrollment.buttons.saving : t.enrollment.buttons.saveChanges}
+      loading={isSubmitting}
+      submitDisabled={!isFormChanged || isSubmitting}
+      onSubmit={handleSubmit}
+    >
+      <Form form={form} layout="vertical" preserve={false} requiredMark={false} className="cd-drawer-content">
+        <div className="flex items-center gap-2 mb-4 border-b border-gray-200 pb-2">
+          <span className="text-[12px] font-semibold text-gray-500">
+            Cập nhật thông tin
+          </span>
+        </div>
+
+        <Form.Item name="decidedNumber" label={<span className="text-[12px] font-semibold text-gray-600">{t.enrollment.labels.decisionNumber}</span>}>
+          <Input placeholder={t.enrollment.placeholders.enterDecision} className="h-9" />
+        </Form.Item>
+
+        <Form.Item name="dateJoinUnion" label={<span className="text-[12px] font-semibold text-gray-600">{t.enrollment.labels.dateJoinUnion}</span>}>
+          <Input type="date" className="h-9" />
+        </Form.Item>
+
+        <Form.Item name="positionUnion" label={<span className="text-[12px] font-semibold text-gray-600">{t.enrollment.labels.unionPosition}</span>}>
+          <Select
+            className="h-9"
+            options={[
+              { value: 'Đoàn Viên', label: 'Đoàn Viên' },
+              { value: 'KT.CĐCS', label: 'KT.CĐCS' },
+              { value: 'PCT CĐCS', label: 'PCT CĐCS' },
+              { value: 'Thủ quỹ CĐCS', label: 'Thủ quỹ CĐCS' },
+              { value: 'Tổ Trưởng', label: 'Tổ Trưởng' },
+              { value: 'UV BCH', label: 'UV BCH' },
+              { value: 'UV UBKT', label: 'UV UBKT' },
+              { value: 'UV.BCH', label: 'UV.BCH' },
+              { value: 'UV.BCHCĐCS', label: 'UV.BCHCĐCS' },
+              { value: 'UV.UBKT', label: 'UV.UBKT' },
+            ]}
+            placeholder={t.enrollment.placeholders.selectPosition}
+          />
+        </Form.Item>
+
+        <Form.Item name="remark" label={<span className="text-[12px] font-semibold text-gray-600">{t.enrollment.labels.note}</span>}>
+          <Input.TextArea placeholder={t.enrollment.placeholders.enterNote} autoSize={{ minRows: 3, maxRows: 5 }} className="rounded-md" />
+        </Form.Item>
+      </Form>
+    </CDDrawer>
+  )
 }

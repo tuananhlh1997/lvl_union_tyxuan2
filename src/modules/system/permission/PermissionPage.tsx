@@ -12,13 +12,13 @@ import { Save, Loader2, CheckSquare, Square } from 'lucide-react'
 import { useCurrentUserPermissions } from '@/modules/system/permission/hooks'
 
 interface PermissionGridRow extends MenuPermission {
-  menu_Level: number
-  parent_ID?: string | null
-  is_Leaf?: boolean
+  menuLevel: number
+  parentId?: string | null
+  isLeaf?: boolean
   path?: string | null
   software?: string
-  system_Name?: string
-  system_ShortName?: string
+  systemName?: string
+  systemShortName?: string
 }
 
 // Custom styles for permission table with 36px row height
@@ -61,12 +61,12 @@ export default function PermissionPage() {
   const { t } = useLanguage()
 
   const PERMISSION_COLUMNS = useMemo(() => [
-    { key: 'can_View', label: t.permission.view || 'Xem' },
-    { key: 'can_Add', label: t.permission.addPermission || 'Thêm' },
-    { key: 'can_Edit', label: t.permission.edit || 'Sửa' },
-    { key: 'can_Delete', label: t.permission.deletePermission || 'Xóa' },
-    { key: 'can_Report', label: t.permission.report || 'Báo cáo' },
-    { key: 'can_Export', label: t.permission.export || 'Xuất' },
+    { key: 'canView', label: t.permission.view || 'Xem' },
+    { key: 'canAdd', label: t.permission.addPermission || 'Thêm' },
+    { key: 'canEdit', label: t.permission.edit || 'Sửa' },
+    { key: 'canDelete', label: t.permission.deletePermission || 'Xóa' },
+    { key: 'canReport', label: t.permission.report || 'Báo cáo' },
+    { key: 'canExport', label: t.permission.export || 'Xuất' },
   ], [t])
 
   // Data Fetching
@@ -89,7 +89,7 @@ export default function PermissionPage() {
   const [isDirty, setIsDirty] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
-  const canEdit = userPermissions?.can_Edit ?? false
+  const canEdit = userPermissions?.canEdit ?? false
 
   // Merge Data Logic
   useEffect(() => {
@@ -100,9 +100,9 @@ export default function PermissionPage() {
     const addMenuWithChildren = (parentId: string | null, level: number) => {
       const children = allMenus
         .filter(m => {
-          if (visited.has(m.menu_ID)) return false
-          const pID = m.parent_ID ? m.parent_ID.trim() : null
-          const mID = m.menu_ID.trim()
+          if (visited.has(m.menuId)) return false
+          const pID = m.parentId ? m.parentId.trim() : null
+          const mID = m.menuId.trim()
 
           if (parentId === null) {
             return !pID || pID === mID
@@ -110,50 +110,50 @@ export default function PermissionPage() {
           return pID === parentId
         })
         .sort((a, b) => {
-          const orderDiff = (a.sort_Order || 0) - (b.sort_Order || 0)
-          return orderDiff !== 0 ? orderDiff : a.menu_ID.localeCompare(b.menu_ID)
+          const orderDiff = (a.sortOrder || 0) - (b.sortOrder || 0)
+          return orderDiff !== 0 ? orderDiff : a.menuId.localeCompare(b.menuId)
         })
 
       children.forEach(menu => {
-        visited.add(menu.menu_ID)
-        sortedMenus.push({ ...menu, menu_Level: level })
-        addMenuWithChildren(menu.menu_ID, level + 1)
+        visited.add(menu.menuId)
+        sortedMenus.push({ ...menu, menuLevel: level })
+        addMenuWithChildren(menu.menuId, level + 1)
       })
     }
 
     // Add orphans or roots
     addMenuWithChildren(null, 1)
 
-    // Handle orphans if any (menus with parent_ID but parent not found/visited)
-    const orphans = allMenus.filter(m => !visited.has(m.menu_ID))
-    orphans.forEach(m => sortedMenus.push({ ...m, menu_Level: 1 }))
+    // Handle orphans if any (menus with parentId but parent not found/visited)
+    const orphans = allMenus.filter(m => !visited.has(m.menuId))
+    orphans.forEach(m => sortedMenus.push({ ...m, menuLevel: 1 }))
 
     // 2. Merge with Role Permissions
     const merged: PermissionGridRow[] = sortedMenus.map(menu => {
       // Robust find: trim spaces and check case insensitive if needed
       const existingPerm = rolePermissions.find(p =>
-        p.menu_ID.trim().toLowerCase() === menu.menu_ID.trim().toLowerCase()
+        p.menuId.trim().toLowerCase() === menu.menuId.trim().toLowerCase()
       )
 
       const systemInfo = getSystemInfo(menu.software)
 
       return {
-        menu_ID: menu.menu_ID,
-        menu_Name: menu.menu_Name,
-        menu_Level: menu.menu_Level,
-        parent_ID: menu.parent_ID,
+        menuId: menu.menuId,
+        menuName: menu.menuName,
+        menuLevel: menu.menuLevel,
+        parentId: menu.parentId,
         path: menu.path,
         software: menu.software,
-        system_Name: systemInfo.name,
-        system_ShortName: systemInfo.short,
-        role_ID: selectedRole,
+        systemName: systemInfo.name,
+        systemShortName: systemInfo.short,
+        roleId: selectedRole,
         // Permissions defaults - use existing if found, else false
-        can_View: existingPerm ? existingPerm.can_View : false,
-        can_Add: existingPerm ? existingPerm.can_Add : false,
-        can_Edit: existingPerm ? existingPerm.can_Edit : false,
-        can_Delete: existingPerm ? existingPerm.can_Delete : false,
-        can_Report: existingPerm ? existingPerm.can_Report : false,
-        can_Export: existingPerm ? existingPerm.can_Export : false,
+        canView: existingPerm ? existingPerm.canView : false,
+        canAdd: existingPerm ? existingPerm.canAdd : false,
+        canEdit: existingPerm ? existingPerm.canEdit : false,
+        canDelete: existingPerm ? existingPerm.canDelete : false,
+        canReport: existingPerm ? existingPerm.canReport : false,
+        canExport: existingPerm ? existingPerm.canExport : false,
       }
     })
 
@@ -162,7 +162,7 @@ export default function PermissionPage() {
     // Store original state for diffing
     const originalMap: Record<string, MenuPermission> = {}
     merged.forEach(row => {
-      originalMap[row.menu_ID] = { ...row }
+      originalMap[row.menuId] = { ...row }
     })
     setOriginalData(originalMap)
     setIsDirty(false)
@@ -172,22 +172,22 @@ export default function PermissionPage() {
   // Handlers
   const handlePermissionChange = useCallback((menuId: string, field: string, value: boolean) => {
     setGridData(prev => prev.map(row =>
-      row.menu_ID === menuId ? { ...row, [field]: value } : row
+      row.menuId === menuId ? { ...row, [field]: value } : row
     ))
     setIsDirty(true)
   }, [])
 
   const handleToggleRow = useCallback((menuId: string, checked: boolean) => {
     setGridData(prev => prev.map(row => {
-      if (row.menu_ID === menuId) {
+      if (row.menuId === menuId) {
         return {
           ...row,
-          can_View: checked,
-          can_Add: checked,
-          can_Edit: checked,
-          can_Delete: checked,
-          can_Report: checked,
-          can_Export: checked,
+          canView: checked,
+          canAdd: checked,
+          canEdit: checked,
+          canDelete: checked,
+          canReport: checked,
+          canExport: checked,
         }
       }
       return row
@@ -209,7 +209,7 @@ export default function PermissionPage() {
     // Find changed rows
     const changes: MenuPermission[] = []
     gridData.forEach(row => {
-      const original = originalData[row.menu_ID]
+      const original = originalData[row.menuId]
       if (!original) return
 
       const hasChange = PERMISSION_COLUMNS.some(col =>
@@ -218,15 +218,15 @@ export default function PermissionPage() {
 
       if (hasChange) {
         changes.push({
-          menu_ID: row.menu_ID,
-          menu_Name: row.menu_Name,
-          role_ID: selectedRole,
-          can_View: row.can_View,
-          can_Add: row.can_Add,
-          can_Edit: row.can_Edit,
-          can_Delete: row.can_Delete,
-          can_Report: row.can_Report,
-          can_Export: row.can_Export,
+          menuId: row.menuId,
+          menuName: row.menuName,
+          roleId: selectedRole,
+          canView: row.canView,
+          canAdd: row.canAdd,
+          canEdit: row.canEdit,
+          canDelete: row.canDelete,
+          canReport: row.canReport,
+          canExport: row.canExport,
         })
       }
     })
@@ -241,7 +241,7 @@ export default function PermissionPage() {
       await Promise.all(changes.map(change =>
         setSinglePermissionMutation.mutateAsync({
           ...change,
-          role_ID: selectedRole
+          roleId: selectedRole
         })
       ))
 
@@ -254,8 +254,8 @@ export default function PermissionPage() {
       // Update original data to reflect saved state
       const newOriginalMap = { ...originalData }
       changes.forEach(c => {
-        if (newOriginalMap[c.menu_ID]) {
-          newOriginalMap[c.menu_ID] = { ...newOriginalMap[c.menu_ID], ...c }
+        if (newOriginalMap[c.menuId]) {
+          newOriginalMap[c.menuId] = { ...newOriginalMap[c.menuId], ...c }
         }
       })
       setOriginalData(newOriginalMap)
@@ -277,32 +277,32 @@ export default function PermissionPage() {
   const columns = useMemo<ColDef<PermissionGridRow>[]>(() => [
     {
       headerName: t.permission.menu,
-      field: 'menu_Name',
+      field: 'menuName',
       width: 250,
       pinned: 'left',
       cellClass: 'outline-none flex items-center',
       headerClass: 'ag-center-aligned',
       cellRenderer: (params: any) => {
-        const level = params.data.menu_Level || 1
+        const level = params.data.menuLevel || 1
         const isParent = level === 1
         return (
           <div style={{ marginLeft: `${(level - 1) * 20}px` }} className="flex items-center gap-2 h-full">
             <span className={isParent ? 'font-bold text-gray-900' : 'text-gray-700'}>{params.value}</span>
-            <span className="text-gray-400 text-[10px] ml-auto opacity-0 group-hover:opacity-100 transition-opacity">{params.data.menu_ID}</span>
+            <span className="text-gray-400 text-[10px] ml-auto opacity-0 group-hover:opacity-100 transition-opacity">{params.data.menuId}</span>
           </div>
         )
       }
     },
     {
       headerName: 'Phân hệ',
-      field: 'system_ShortName',
+      field: 'systemShortName',
       width: 100,
       filter: true,
       cellClass: 'text-center outline-none flex items-center justify-center',
       headerClass: 'ag-center-aligned',
       cellRenderer: (params: any) => {
         const shortName = params.value || 'HT'
-        const fullName = params.data.system_Name || 'Hệ thống'
+        const fullName = params.data.systemName || 'Hệ thống'
 
         // Match sidebar badge styling exactly
         let badgeClass = 'bg-purple-600 text-white'
@@ -334,7 +334,7 @@ export default function PermissionPage() {
               type="checkbox"
               checked={isAllChecked}
               disabled={!canEdit}
-              onChange={(e) => handleToggleRow(params.data.menu_ID, e.target.checked)}
+              onChange={(e) => handleToggleRow(params.data.menuId, e.target.checked)}
               className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
             />
           </div>
@@ -382,7 +382,7 @@ export default function PermissionPage() {
             type="checkbox"
             checked={!!params.value}
             disabled={!canEdit}
-            onChange={(e) => handlePermissionChange(params.data.menu_ID, col.key, e.target.checked)}
+            onChange={(e) => handlePermissionChange(params.data.menuId, col.key, e.target.checked)}
             className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
           />
         </div>
@@ -400,7 +400,7 @@ export default function PermissionPage() {
           <div className="flex gap-1.5 items-center">
             <div className="w-72">
               <Combobox
-                options={roles.map((role) => ({ value: role.role_ID, label: role.role_Name }))}
+                options={roles.map((role) => ({ value: role.roleId, label: role.roleName }))}
                 value={selectedRole}
                 onValueChange={setSelectedRole}
                 placeholder={t.permission.selectRole || 'Chọn vai trò...'}
@@ -450,11 +450,11 @@ export default function PermissionPage() {
         ) : (
           <div className="permission-grid rounded-lg shadow flex-1 overflow-hidden flex flex-col bg-white border border-gray-200">
             <StandardDataTable
-              getRowId={(params: any) => params.data.menu_ID}
+              getRowId={(params: any) => params.data.menuId}
               rowData={gridData}
               columnDefs={columns as ColDef[]}
               getRowClass={(params: any) => {
-                const isParent = params.data.menu_Level === 1
+                const isParent = params.data.menuLevel === 1
                 const baseClass = isParent ? 'parent-row font-semibold' : ''
                 const hoverClass = isParent ? '' : 'hover:bg-blue-50/30'
                 return `${baseClass} ${hoverClass} transition-colors`

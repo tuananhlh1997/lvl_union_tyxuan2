@@ -1,20 +1,21 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionDisciplineData {
-  person_ID: string
-  person_Name: string
+  personId: string
+  personName: string
   factory: string
-  department_ID: string
-  department_Old_ID: string
-  discipline_Start_Date: string
-  discipline_End_Date: string
-  discipline_Name: string
-  reason_Name: string
-  discipline_Content: string
-  decided_Date: string
-  decided_Number: string
-  month_Decided: number
-  year_Decided: number
+  departmentId: string
+  departmentOldId: string
+  disciplineStartDate: string
+  disciplineEndDate: string
+  disciplineName: string
+  reasonName: string
+  disciplineContent: string
+  decidedDate: string
+  decidedNumber: string
+  monthDecided: number
+  yearDecided: number
+  rowId?: string
 }
 
 export const getUnionDisciplineApi = (year: string) =>

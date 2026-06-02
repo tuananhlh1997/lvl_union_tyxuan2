@@ -1,20 +1,20 @@
 import { axiosInstance } from '@/shared/axios'
 
 export interface UnionActivity {
-  month_Year: string
-  file_Name: string
-  file_Content: string | ArrayBuffer | Uint8Array
+  monthYear: string
+  fileName: string
+  fileContent: string | ArrayBuffer | Uint8Array
   remark: string
-  create_Date: string
+  createDate: string
 }
 
 export interface UnionFund {
-  start_Year: string
-  end_Year: string
-  file_Name: string
-  file_Content: string | ArrayBuffer | Uint8Array
+  startYear: string
+  endYear: string
+  fileName: string
+  fileContent: string | ArrayBuffer | Uint8Array
   remark: string
-  create_Date: string
+  createDate: string
 }
 
 export const getUnionActivitiesApi = (year?: string) => {
@@ -71,19 +71,19 @@ export const getFileBlob = (fileContent: string | ArrayBuffer | Uint8Array): Blo
 }
 
 export const uploadUnionActivityApi = (data: {
-  month_Year: string
-  file_Name: string
-  file_Content: string
+  monthYear: string
+  fileName: string
+  fileContent: string
   remark: string
 }) => {
   return axiosInstance.post<{ success: boolean; message: string }>('/union/statistical/UnionActivities', data)
 }
 
 export const uploadUnionFundApi = (data: {
-  start_Year: string
-  end_Year: string
-  file_Name: string
-  file_Content: string
+  startYear: string
+  endYear: string
+  fileName: string
+  fileContent: string
   remark: string
 }) => {
   return axiosInstance.post<{ success: boolean; message: string }>('/union/statistical/UnionActivities/fund', data)

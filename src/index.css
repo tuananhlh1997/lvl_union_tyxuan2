@@ -271,3 +271,101 @@ img {
   border-radius: 4px;
 }
 
+
+.category-table .ant-table-placeholder .ant-table-cell {
+  height: var(--category-scroll-y) !important;
+  vertical-align: middle;
+}
+
+
+/* -- Empty State ---------------------------------------------------------- */
+.category-table .ant-table-placeholder {
+  height: var(--category-scroll-y) !important;
+  border-bottom: none !important;
+}
+
+.category-table .ant-table-placeholder .ant-table-cell {
+  border-bottom: none !important;
+  background: transparent !important;
+}
+
+.category-table .ant-table-placeholder .ant-table-expanded-row-fixed {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100%;
+}
+
+.category-table .ant-empty {
+  margin-block: 24px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Sticky Horizontal Scrollbar Fix */
+.category-table .ant-table {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.category-table .ant-table-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+}
+
+.category-table .ant-table-header {
+  flex-shrink: 0;
+}
+
+.category-table .ant-table-body {
+  flex: 1;
+  min-height: var(--category-scroll-y, 100px);
+  overflow: auto !important;
+}
+
+/* Table border styles - lightened & no border-radius */
+.category-table .ant-table-bordered .ant-table-container {
+  border: 1px solid #f0f0f0 !important;
+}
+
+.category-table .ant-table-cell {
+  border-color: #f0f0f0 !important;
+}
+
+.category-table .ant-table-thead>tr>th {
+  border-color: #f0f0f0 !important;
+}
+
+.category-table .ant-table-container {
+  border-radius: 0 !important;
+}
+
+.category-table .ant-table {
+  border-radius: 0 !important;
+}
+
+.category-table .ant-table-thead>tr>th:first-child {
+  border-radius: 0 !important;
+}
+
+.category-table .ant-table-thead>tr>th:last-child {
+  border-radius: 0 !important;
+}
+
+/* Scrollbar styles */
+.category-table .ant-table-body::-webkit-scrollbar {
+  height: 10px;
+}
+
+.category-table .ant-table-body::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 5px;
+}
+
+.category-table .ant-table-body::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}

@@ -20,7 +20,7 @@ export default function DeleteUnionVisitDialog({
   const deleteMutation = useMutation({
     mutationFn: async () => {
       if (!data) return
-      await deleteUnionVisitApi(data.person_ID)
+      await deleteUnionVisitApi(data.personId)
     },
     onSuccess: () => {
       toast({
@@ -50,7 +50,7 @@ export default function DeleteUnionVisitDialog({
           <h3 className="text-sm font-semibold text-gray-800 mb-1">Xác nhận xóa</h3>
           <p className="text-xs text-gray-500">Bạn có chắc chắn muốn xóa dữ liệu thăm hỏi?</p>
           <p className="text-sm font-medium text-red-600 mt-2">
-            "{data ? data.person_Name : ''}"
+            "{data ? data.personName : ''}"
           </p>
         </div>
 
